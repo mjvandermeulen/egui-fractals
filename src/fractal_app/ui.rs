@@ -46,40 +46,55 @@ pub fn handle_keyboard_input(ui: &egui::Ui, fractal_app: &mut FractalApp) {
             }
         });
         // up and down arrows
-        if ui.input_mut(|i| i.key_pressed(egui::Key::ArrowDown)) {
-            fractal.depth = fractal.depth.at_least(1) - 1; // avoid subtract with overflow
+        let (down, up) = ui.input(|i| {
+            (
+                i.key_pressed(egui::Key::ArrowDown),
+                i.key_pressed(egui::Key::ArrowUp),
+            )
+        });
+        if down {
+            fractal.depth = fractal.depth.saturating_sub(1);
         }
-        if ui.input_mut(|i| i.key_pressed(egui::Key::ArrowUp)) {
+        if up {
             fractal.depth = (fractal.depth + 1).at_most(max_depth);
         }
     }
+    let (n_down, c_down, t_down, d_down, d_pressed, d_released, shift_only) = ui.input(|i| {
+        (
+            i.key_down(egui::Key::N),
+            i.key_down(egui::Key::C),
+            i.key_down(egui::Key::T),
+            i.key_down(egui::Key::D),
+            i.key_pressed(egui::Key::D),
+            i.key_released(egui::Key::D),
+            i.modifiers.shift_only(),
+        )
+    });
 
     // d (design)
-    if ui.input(|i| i.modifiers.shift_only()) {
-        // shift down
-        if ui.input(|i| i.key_pressed(egui::Key::D)) {
+    if shift_only {
+        // shift down: shift+D toggles
+        if d_pressed {
             fractal_app.show_design_only = !fractal_app.show_design_only;
         }
-    } else {
-        // shift up
-        if ui.input(|i| i.key_down(egui::Key::D)) {
-            fractal_app.show_design_only = true;
-        } else if ui.input(|i| i.key_released(egui::Key::D)) {
-            fractal_app.show_design_only = false;
-        }
+    } else if d_down {
+        // shift up: D held shows the design only
+        fractal_app.show_design_only = true;
+    } else if d_released {
+        fractal_app.show_design_only = false;
     }
 
-    if ui.input(|i| i.key_down(egui::Key::N)) {
+    if n_down {
         // n (new line)
         fractal_app.ui_state = UiState::NewLine;
     } else if matches!(
         fractal.animation.animation_zoom_style,
         AnimationZoomStyle::CustomZoomCenter(_)
-    ) && ui.input(|i| i.key_down(egui::Key::C))
+    ) && c_down
     {
         // c (select zoom center)
         fractal_app.ui_state = UiState::SelectCustomZoomCenter;
-    } else if ui.input(|i| i.key_down(egui::Key::T)) {
+    } else if t_down {
         // t (trash line)
         fractal_app.ui_state = UiState::TrashLine;
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab); // TODO: move down to the UiState match
@@ -87,7 +102,6 @@ pub fn handle_keyboard_input(ui: &egui::Ui, fractal_app: &mut FractalApp) {
         fractal_app.ui_state,
         UiState::NewLine | UiState::SelectCustomZoomCenter | UiState::TrashLine
     ) {
-        // no key held anymore: leave the key-driven modes
         fractal_app.ui_state = UiState::Idle;
     }
 
