@@ -238,7 +238,10 @@ pub fn start_new_line(
         };
         let design_lines = &mut fractal_app.fractals[fractal_app.fractal_index].design_lines;
         design_lines.insert(new_line_index, new_line);
-        fractal_app.dragged_handles = Some((new_line_index, LineHandles::SingleHandle(1)));
+        fractal_app.ui_state = super::structs_and_enums::UiState::DragHandles(
+            new_line_index,
+            LineHandles::SingleHandle(1),
+        );
     }
 }
 

@@ -37,6 +37,7 @@ use bench_helpers::save_bench_prep_parallel_struct_to_json;
 
 use crate::fractal_app::{
     animation::animation_structs_and_enums::{AnimationZoomStyle, Triangle},
+    structs_and_enums::UiState,
     tools::scale_and_rotate_point,
 };
 
@@ -51,19 +52,12 @@ pub struct FractalApp {
     #[serde(skip)]
     latest_painted_line_count: usize, // line count of the most recently painted fractal.
     #[serde(skip)]
-    fine_tune: f32, //  1.0 (default), 10.0 times <Alt> 100.0 times <Ctrl> and 1000.0 times <Ctrl-Alt>
-    #[serde(skip)]
-    dragged_handles: Option<(usize, LineHandles)>, // Add option for incorrect drag. Now it catches an endpoint when dragging over it, after starting in the middle of nowhere :)
-    #[serde(skip)]
     show_design_only: bool,
     #[serde(skip)]
-    // add this to one custom_ui_state enum
-    select_custom_zoom_center: bool,
+    fine_tune: f32, //  1.0 (default), 10.0 times <Alt> 100.0 times <Ctrl> and 1000.0 times <Ctrl-Alt>
     #[serde(skip)]
-    new_line_key_down: bool,
-    #[serde(skip)]
-    trash_line_key_down: bool,
-    #[serde(skip)]
+    ui_state: UiState,
+
     hovered_line: Option<usize>, // for coloring the hovered line neon green.
     // NOTE: when dragging over a non green line, it will "pick up" the line
     // TODO: include LineHandles in the hovered_line.
@@ -85,13 +79,10 @@ impl Default for FractalApp {
             latest_painted_line_count: 0,
             show_design_only: false,
             fine_tune: 1.0,
-            dragged_handles: None,
-            new_line_key_down: false,
-            trash_line_key_down: false,
             hovered_line: None,
             spiral_similarity_trangle: None,
             bench_prep: false,
-            select_custom_zoom_center: false,
+            ui_state: UiState::Idle,
         }
     }
 }

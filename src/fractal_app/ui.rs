@@ -1,6 +1,8 @@
-use egui::{NumExt as _, Pos2, Rect, Response, emath::RectTransform};
+use egui::{NumExt as _, Rect, Response, emath::RectTransform};
 
-use crate::fractal_app::animation::animation_structs_and_enums::AnimationZoomStyle;
+use crate::fractal_app::{
+    animation::animation_structs_and_enums::AnimationZoomStyle, structs_and_enums::UiState,
+};
 
 use super::{
     FractalApp,
@@ -53,7 +55,6 @@ pub fn handle_keyboard_input(ui: &egui::Ui, fractal_app: &mut FractalApp) {
     }
 
     // d (design)
-
     if ui.input(|i| i.modifiers.shift_only()) {
         // shift down
         if ui.input(|i| i.key_pressed(egui::Key::D)) {
@@ -68,23 +69,34 @@ pub fn handle_keyboard_input(ui: &egui::Ui, fractal_app: &mut FractalApp) {
         }
     }
 
-    // n (new line)
-    fractal_app.new_line_key_down = ui.input(|i| i.key_down(egui::Key::N));
+    if ui.input(|i| i.key_down(egui::Key::N)) {
+        // n (new line)
+        fractal_app.ui_state = UiState::NewLine;
+    } else if matches!(
+        fractal.animation.animation_zoom_style,
+        AnimationZoomStyle::CustomZoomCenter(_)
+    ) && ui.input(|i| i.key_down(egui::Key::C))
+    {
+        // c (select zoom center)
+        fractal_app.ui_state = UiState::SelectCustomZoomCenter;
+    } else if ui.input(|i| i.key_down(egui::Key::T)) {
+        // t (trash line)
+        fractal_app.ui_state = UiState::TrashLine;
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab); // TODO: move down to the UiState match
+    } else if matches!(
+        fractal_app.ui_state,
+        UiState::NewLine | UiState::SelectCustomZoomCenter | UiState::TrashLine
+    ) {
+        // no key held anymore: leave the key-driven modes
+        fractal_app.ui_state = UiState::Idle;
+    }
 
-    // c (select zoom center)
-    fractal_app.select_custom_zoom_center = ui.input(|i| i.key_down(egui::Key::C));
     // C cancel zoom center: (consume: so no others can use it and Ctrl-Shift-c won't count)
     if let AnimationZoomStyle::CustomZoomCenter(center) =
         &mut fractal.animation.animation_zoom_style
         && ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::C))
     {
         *center = None;
-    }
-
-    // t (trash line)
-    fractal_app.trash_line_key_down = ui.input(|i| i.key_down(egui::Key::T));
-    if fractal_app.trash_line_key_down {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
     }
 
     // l (log a fractal dump)
@@ -110,60 +122,10 @@ pub fn handle_mouse_input(
 ) {
     let id = ui.make_persistent_id("design_painter_interaction");
     let from_screen = to_screen.inverse();
-
-    let fractal = &mut fractal_app.fractals[fractal_app.fractal_index];
-
     let click_and_drag_response = ui.interact(rect, id, egui::Sense::click_and_drag());
 
-    if fractal_app.select_custom_zoom_center
-        && let AnimationZoomStyle::CustomZoomCenter(center) =
-            &mut fractal.animation.animation_zoom_style
-    {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
-
-        if let Some(pos) = ui.input(|i| {
-            i.pointer
-                .primary_down()
-                .then(|| i.pointer.interact_pos())
-                .flatten()
-        }) {
-            *center = Some(from_screen * pos);
-        }
-        return;
-    }
-    // check if dragging continues first
-    if let Some((line, handles)) = fractal_app.dragged_handles
-        && click_and_drag_response.is_pointer_button_down_on()
-    {
-        continue_dragging_line_handle(
-            fractal_app,
-            from_screen,
-            to_screen,
-            &click_and_drag_response,
-            line,
-            &handles,
-        );
-        return;
-    }
-    fractal_app.dragged_handles = None;
-
-    let hov_response = ui.interact(rect, id, egui::Sense::hover());
-    if !hov_response.hovered() {
-        return;
-    }
-    let Some(global_hover_pos) = hov_response.hover_pos() else {
-        return;
-    };
-
-    let hover_pos = from_screen * global_hover_pos;
-
-    // CLEAN.  This is ugly. AI suggests to return an enum. ? "StartedNewLine", "NothingStarted".
-    if fractal_app.new_line_key_down {
-        start_new_line(ui, fractal_app, &click_and_drag_response, from_screen);
-        return;
-    }
-
     let fractal = &mut fractal_app.fractals[fractal_app.fractal_index];
+
     ui.input(|input| {
         let zoom_delta = input.zoom_delta();
         if zoom_delta != 1.0 {
@@ -178,14 +140,68 @@ pub fn handle_mouse_input(
             }
         }
     });
-    handle_hovered_line_mouse_input(fractal_app, hover_pos, &click_and_drag_response);
+
+    match fractal_app.ui_state {
+        UiState::SelectCustomZoomCenter => {
+            if let AnimationZoomStyle::CustomZoomCenter(center) =
+                &mut fractal.animation.animation_zoom_style
+            {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+
+                if let Some(pos) = ui.input(|i| {
+                    i.pointer
+                        .primary_down()
+                        .then(|| i.pointer.interact_pos())
+                        .flatten()
+                }) {
+                    *center = Some(from_screen * pos);
+                }
+                return; // Needed?
+            }
+        }
+        UiState::DragHandles(line, handles) => {
+            if click_and_drag_response.is_pointer_button_down_on() {
+                continue_dragging_line_handle(
+                    fractal_app,
+                    from_screen,
+                    to_screen,
+                    &click_and_drag_response,
+                    line,
+                    &handles,
+                );
+                return; // Needed?
+            } else {
+                fractal_app.ui_state = UiState::Idle; // TODO: Is this ugly, within this match?
+            }
+        }
+        UiState::NewLine => {
+            start_new_line(ui, fractal_app, &click_and_drag_response, from_screen);
+            return; // Needed?
+        }
+        _ => {}
+    }
+
+    // TODO: only hover response from here:
+    let hov_response = ui.interact(rect, id, egui::Sense::hover());
+    handle_hovered_line_mouse_input(
+        fractal_app,
+        &hov_response,
+        from_screen,
+        &click_and_drag_response,
+    );
 }
 
 pub fn handle_hovered_line_mouse_input(
     fractal_app: &mut FractalApp,
-    local_hover_pos: Pos2,
+    hov_response: &Response,
+    from_screen: RectTransform,
     click_and_drag_response: &Response,
 ) {
+    let Some(hover_pos) = hov_response.hover_pos() else {
+        return;
+    };
+    let local_hover_pos = from_screen * hover_pos;
+
     // LEARN let ... else
     //   - always needs a return
     //   - avoids heavy indentation by returning instead of skipping over an indented block
@@ -205,14 +221,14 @@ pub fn handle_hovered_line_mouse_input(
 
     if click_and_drag_response.is_pointer_button_down_on() {
         // is_pointer_down vs dragged: see tool tip on `dragged`. We don't want a delay.
-        if fractal_app.dragged_handles.is_none()
+        if fractal_app.ui_state == UiState::Idle
         // this has to be the case, see above logic
         // && let Some(screenpos) = click_and_drag_response.interact_pointer_pos() CLEAN
         {
-            fractal_app.dragged_handles = Some((hover_line_index, hovered_line_handle(t)));
+            fractal_app.ui_state = UiState::DragHandles(hover_line_index, hovered_line_handle(t));
         }
     } else if click_and_drag_response.double_clicked() {
-        if fractal_app.trash_line_key_down {
+        if fractal_app.ui_state == UiState::TrashLine {
             if hover_line_index != 0 {
                 fractal.design_lines.remove(hover_line_index);
                 if fractal.lines_style == LinesStyle::Loop {

@@ -26,6 +26,16 @@ impl NearestPoint {
         }
     }
 }
+#[derive(PartialEq, Eq)]
+pub enum UiState {
+    Idle,
+    SelectCustomZoomCenter,
+    // IncorrectDrag, // TODO: implement when dragging nothing: Stay in state until draggin stops
+    DragHandles(usize, LineHandles),
+    NewLine,
+    TrashLine,
+    // HoverLine(usize), // used in multiple enum states here.
+}
 
 #[derive(PartialEq, Eq, Clone, Copy, Debug, Deserialize, Serialize)]
 pub enum LinesStyle {
