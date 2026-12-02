@@ -1,6 +1,8 @@
-use super::animation::animation_structs_and_enums::Animation;
 use egui::{Pos2, Vec2, emath::RectTransform};
 use serde::{Deserialize, Serialize};
+
+use super::animation::animation_structs_and_enums::Animation;
+
 pub struct NearestPoint {
     target: Pos2,
     best_distance_sq: f32, // no need for an Option, only checked if point is Some
@@ -26,7 +28,7 @@ impl NearestPoint {
         }
     }
 }
-#[derive(PartialEq, Eq)]
+#[derive(PartialEq, Eq, Clone, Copy)]
 pub enum UiState {
     Idle,
     SelectCustomZoomCenter,

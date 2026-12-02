@@ -1,111 +1,128 @@
 use egui::{NumExt as _, Rect, Response, emath::RectTransform};
 
-use crate::fractal_app::{
-    animation::animation_structs_and_enums::AnimationZoomStyle, structs_and_enums::UiState,
-};
-
 use super::{
-    FractalApp,
+    FractalApp, UiState,
+    animation::animation_structs_and_enums::AnimationZoomStyle,
     design_helpers::{
         closest_line, continue_dragging_line_handle, hovered_line_handle, make_loop, start_new_line,
     },
     structs_and_enums::LinesStyle,
     tools::max_depth_with_branches,
 };
+/// Snapshot of all keyboard state needed this frame, read in one `ui.input` call.
+#[derive(Clone, Copy)]
+struct Keys {
+    n_down: bool,
+    c_down: bool,
+    t_down: bool,
+    d_down: bool,
+    d_pressed: bool,
+    d_released: bool,
+    l_pressed: bool,
+    up_pressed: bool,
+    down_pressed: bool,
+    shift_only: bool,
+    ctrl: bool,
+    alt: bool,
+    /// The last all-digit text event this frame (a typed number key), if any.
+    typed_number: Option<usize>,
+}
+
+impl Keys {
+    fn read(ui: &egui::Ui) -> Self {
+        ui.input(|i| Self {
+            n_down: i.key_down(egui::Key::N),
+            c_down: i.key_down(egui::Key::C),
+            t_down: i.key_down(egui::Key::T),
+            d_down: i.key_down(egui::Key::D),
+            d_pressed: i.key_pressed(egui::Key::D),
+            d_released: i.key_released(egui::Key::D),
+            l_pressed: i.key_pressed(egui::Key::L),
+            up_pressed: i.key_pressed(egui::Key::ArrowUp),
+            down_pressed: i.key_pressed(egui::Key::ArrowDown),
+            shift_only: i.modifiers.shift_only(),
+            ctrl: i.modifiers.ctrl,
+            alt: i.modifiers.alt,
+            typed_number: i.events.iter().rev().find_map(|event| match event {
+                egui::Event::Text(text)
+                    if !text.is_empty() && text.chars().all(|c| c.is_ascii_digit()) =>
+                {
+                    text.parse().ok()
+                }
+                _ => None,
+            }),
+        })
+    }
+}
 
 pub fn handle_keyboard_input(ui: &egui::Ui, fractal_app: &mut FractalApp) {
     let fractal = &mut fractal_app.fractals[fractal_app.fractal_index];
+    let keys = Keys::read(ui);
+
     // https://github.com/emilk/egui/discussions/1464. fine tuned with gemini. Maarten.
+    // Number keys and arrows only work while no text widget has focus.
     if ui.ctx().memory(egui::Memory::focused).is_none() {
-        // TODO: turn max depth into self.max_depth and calc right away
         // NOPE: only calc max_depth once: right after the design phase
         let max_depth = max_depth_with_branches(
             super::MAX_PAINTED_LINE_COUNT,
-            fractal.design_lines.len() - 1,
+            fractal.design_lines.len().saturating_sub(1),
             fractal.mirror,
             fractal.replace_line,
         );
-        // read number keys
-        ui.ctx().input(|i| {
-            for event in &i.events {
-                if let egui::Event::Text(text) = event {
-                    // Check if the typed character is a digit
-                    if text.chars().any(|c| c.is_ascii_digit())
-                        && let Ok(number) = text.parse::<usize>()
-                    {
-                        if number == 9 {
-                            fractal.depth = max_depth;
-                        } else if number == 8 {
-                            // NOTE: max_depth could be < 8, so you can't clamp(8, max_depth);
-                            fractal.depth = (max_depth / 2).at_least(8).at_most(max_depth);
-                        } else {
-                            fractal.depth = number.at_most(max_depth);
-                        }
-                    }
-                }
-            }
-        });
-        // up and down arrows
-        let (down, up) = ui.input(|i| {
-            (
-                i.key_pressed(egui::Key::ArrowDown),
-                i.key_pressed(egui::Key::ArrowUp),
-            )
-        });
-        if down {
+
+        if let Some(number) = keys.typed_number {
+            fractal.depth = match number {
+                9 => max_depth,
+                // NOTE: max_depth could be < 8, so you can't clamp(8, max_depth);
+                8 => (max_depth / 2).at_least(8).at_most(max_depth),
+                _ => number.at_most(max_depth),
+            };
+        }
+        if keys.down_pressed {
             fractal.depth = fractal.depth.saturating_sub(1);
         }
-        if up {
+        if keys.up_pressed {
             fractal.depth = (fractal.depth + 1).at_most(max_depth);
         }
     }
-    let (n_down, c_down, t_down, d_down, d_pressed, d_released, shift_only) = ui.input(|i| {
-        (
-            i.key_down(egui::Key::N),
-            i.key_down(egui::Key::C),
-            i.key_down(egui::Key::T),
-            i.key_down(egui::Key::D),
-            i.key_pressed(egui::Key::D),
-            i.key_released(egui::Key::D),
-            i.modifiers.shift_only(),
-        )
-    });
 
     // d (design)
-    if shift_only {
+    if keys.shift_only {
         // shift down: shift+D toggles
-        if d_pressed {
+        if keys.d_pressed {
             fractal_app.show_design_only = !fractal_app.show_design_only;
         }
-    } else if d_down {
+    } else if keys.d_down {
         // shift up: D held shows the design only
         fractal_app.show_design_only = true;
-    } else if d_released {
+    } else if keys.d_released {
         fractal_app.show_design_only = false;
     }
 
-    if n_down {
-        // n (new line)
-        fractal_app.ui_state = UiState::NewLine;
-    } else if matches!(
+    // ui state: N, C and T are held keys; each state ends when its own key is released
+    let custom_zoom_center_style = matches!(
         fractal.animation.animation_zoom_style,
         AnimationZoomStyle::CustomZoomCenter(_)
-    ) && c_down
-    {
-        // c (select zoom center)
-        fractal_app.ui_state = UiState::SelectCustomZoomCenter;
-    } else if t_down {
-        // t (trash line)
-        fractal_app.ui_state = UiState::TrashLine;
-        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab); // TODO: move down to the UiState match
-    } else if matches!(
-        fractal_app.ui_state,
-        UiState::NewLine | UiState::SelectCustomZoomCenter | UiState::TrashLine
-    ) {
-        fractal_app.ui_state = UiState::Idle;
-    }
+    );
+    fractal_app.ui_state = match fractal_app.ui_state {
+        UiState::Idle => {
+            if keys.n_down {
+                UiState::NewLine
+            } else if custom_zoom_center_style && keys.c_down {
+                UiState::SelectCustomZoomCenter
+            } else if keys.t_down {
+                UiState::TrashLine
+            } else {
+                UiState::Idle
+            }
+        }
+        UiState::NewLine if !keys.n_down => UiState::Idle,
+        UiState::SelectCustomZoomCenter if !keys.c_down => UiState::Idle,
+        UiState::TrashLine if !keys.t_down => UiState::Idle,
+        state => state,
+    };
 
-    // C cancel zoom center: (consume: so no others can use it and Ctrl-Shift-c won't count)
+    // Shift+C cancel zoom center (consume: so no others can use it and Ctrl-Shift-c won't count)
     if let AnimationZoomStyle::CustomZoomCenter(center) =
         &mut fractal.animation.animation_zoom_style
         && ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::C))
@@ -114,13 +131,12 @@ pub fn handle_keyboard_input(ui: &egui::Ui, fractal_app: &mut FractalApp) {
     }
 
     // l (log a fractal dump)
-    if ui.input(|i| i.key_pressed(egui::Key::L)) {
-        log::info!("Logging a dump of the current fractal:\n\n {fractal:#?}",);
+    if keys.l_pressed {
+        log::info!("Logging a dump of the current fractal:\n\n {fractal:#?}");
     }
 
-    // fine tuning (big shout shout out to Claude)
-    let (control_pressed, alt_pressed) = ui.input(|i| (i.modifiers.ctrl, i.modifiers.alt));
-    fractal_app.fine_tune = match (control_pressed, alt_pressed) {
+    // fine tuning (big shout out to Claude)
+    fractal_app.fine_tune = match (keys.ctrl, keys.alt) {
         (true, true) => 1000.0,
         (true, false) => 100.0,
         (false, true) => 10.0,
@@ -191,6 +207,9 @@ pub fn handle_mouse_input(
         UiState::NewLine => {
             start_new_line(ui, fractal_app, &click_and_drag_response, from_screen);
             return; // Needed?
+        }
+        UiState::TrashLine => {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab); // TODO: move down to the UiState match
         }
         _ => {}
     }

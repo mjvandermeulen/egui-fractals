@@ -1,8 +1,7 @@
-use super::structs_and_enums::PointVectorSegment;
-use super::{FractalApp, LineHandles, LinesStyle, ReversibleLine};
+use egui::{Color32, Painter, Pos2, Response, Stroke, emath::RectTransform};
 
-use egui::Response;
-use egui::{Color32, Painter, Pos2, Stroke, emath::RectTransform};
+use super::structs_and_enums::PointVectorSegment;
+use super::{FractalApp, LineHandles, LinesStyle, ReversibleLine, structs_and_enums::UiState};
 
 // pub fn paint_line_handles(
 //     painter: &Painter,
@@ -238,10 +237,7 @@ pub fn start_new_line(
         };
         let design_lines = &mut fractal_app.fractals[fractal_app.fractal_index].design_lines;
         design_lines.insert(new_line_index, new_line);
-        fractal_app.ui_state = super::structs_and_enums::UiState::DragHandles(
-            new_line_index,
-            LineHandles::SingleHandle(1),
-        );
+        fractal_app.ui_state = UiState::DragHandles(new_line_index, LineHandles::SingleHandle(1));
     }
 }
 
