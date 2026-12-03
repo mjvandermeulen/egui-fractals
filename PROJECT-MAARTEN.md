@@ -29,6 +29,7 @@ removed, since no improvement found: reason: long Shapes Vecs?
 
 ## NOW
 
+- [ ] make pointer disappear during dragging.
 - [ ] custom zoom center:
     - [ ] Change from global to local coords.
     - [ ] store outside of the enum, so it can be used again after switching back to custom.

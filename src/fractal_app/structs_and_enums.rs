@@ -3,6 +3,13 @@ use serde::{Deserialize, Serialize};
 
 use super::animation::animation_structs_and_enums::Animation;
 
+#[derive(PartialEq, Eq)]
+pub enum ShowDesign {
+    Hide,
+    ShowPressed,
+    ShowToggled,
+}
+
 pub struct NearestPoint {
     target: Pos2,
     best_distance_sq: f32, // no need for an Option, only checked if point is Some

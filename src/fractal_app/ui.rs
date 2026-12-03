@@ -1,5 +1,7 @@
 use egui::{NumExt as _, Rect, Response, emath::RectTransform};
 
+use crate::fractal_app::structs_and_enums::ShowDesign;
+
 use super::{
     FractalApp, UiState,
     animation::animation_structs_and_enums::AnimationZoomStyle,
@@ -17,7 +19,6 @@ struct Keys {
     t_down: bool,
     d_down: bool,
     d_pressed: bool,
-    d_released: bool,
     l_pressed: bool,
     up_pressed: bool,
     down_pressed: bool,
@@ -36,7 +37,6 @@ impl Keys {
             t_down: i.key_down(egui::Key::T),
             d_down: i.key_down(egui::Key::D),
             d_pressed: i.key_pressed(egui::Key::D),
-            d_released: i.key_released(egui::Key::D),
             l_pressed: i.key_pressed(egui::Key::L),
             up_pressed: i.key_pressed(egui::Key::ArrowUp),
             down_pressed: i.key_pressed(egui::Key::ArrowDown),
@@ -86,18 +86,25 @@ pub fn handle_keyboard_input(ui: &egui::Ui, fractal_app: &mut FractalApp) {
         }
     }
 
-    // d (design)
-    if keys.shift_only {
-        // shift down: shift+D toggles
-        if keys.d_pressed {
-            fractal_app.show_design_only = !fractal_app.show_design_only;
+    fractal_app.show_design = match fractal_app.show_design {
+        ShowDesign::Hide => match (keys.shift_only, keys.d_pressed) {
+            (_, false) => ShowDesign::Hide,
+            (true, true) => ShowDesign::ShowToggled,
+            (false, true) => ShowDesign::ShowPressed,
+        },
+        ShowDesign::ShowPressed => {
+            if keys.d_down {
+                ShowDesign::ShowPressed
+            } else {
+                ShowDesign::Hide
+            }
         }
-    } else if keys.d_down {
-        // shift up: D held shows the design only
-        fractal_app.show_design_only = true;
-    } else if keys.d_released {
-        fractal_app.show_design_only = false;
-    }
+        ShowDesign::ShowToggled => match (keys.shift_only, keys.d_pressed) {
+            (_, false) => ShowDesign::ShowToggled,
+            (true, true) => ShowDesign::Hide,
+            (false, true) => ShowDesign::ShowPressed,
+        },
+    };
 
     // ui state: N, C and T are held keys; each state ends when its own key is released
     let custom_zoom_center_style = matches!(
@@ -172,6 +179,7 @@ pub fn handle_mouse_input(
     });
 
     match fractal_app.ui_state {
+        UiState::Idle => {}
         UiState::SelectCustomZoomCenter => {
             if let AnimationZoomStyle::CustomZoomCenter(center) =
                 &mut fractal.animation.animation_zoom_style
@@ -211,7 +219,6 @@ pub fn handle_mouse_input(
         UiState::TrashLine => {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab); // TODO: move down to the UiState match
         }
-        _ => {}
     }
 
     // TODO: only hover response from here:

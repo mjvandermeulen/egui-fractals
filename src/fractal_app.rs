@@ -37,7 +37,7 @@ use bench_helpers::save_bench_prep_parallel_struct_to_json;
 
 use crate::fractal_app::{
     animation::animation_structs_and_enums::{AnimationZoomStyle, Triangle},
-    structs_and_enums::UiState,
+    structs_and_enums::{ShowDesign, UiState},
     tools::scale_and_rotate_point,
 };
 
@@ -52,7 +52,7 @@ pub struct FractalApp {
     #[serde(skip)]
     latest_painted_line_count: usize, // line count of the most recently painted fractal.
     #[serde(skip)]
-    show_design_only: bool,
+    show_design: ShowDesign,
     #[serde(skip)]
     fine_tune: f32, //  1.0 (default), 10.0 times <Alt> 100.0 times <Ctrl> and 1000.0 times <Ctrl-Alt>
     #[serde(skip)]
@@ -77,7 +77,7 @@ impl Default for FractalApp {
             fractals: fractals(),
             fractal_index: 0,
             latest_painted_line_count: 0,
-            show_design_only: false,
+            show_design: ShowDesign::Hide,
             fine_tune: 1.0,
             hovered_line: None,
             spiral_similarity_trangle: None,
@@ -483,7 +483,7 @@ impl eframe::App for FractalApp {
         let mut animation_progress: Option<AnimationProgress> = None;
         let global_design_vectors =
             reversible_lines_to_global_line_vectors(&fractal.design_lines, to_screen);
-        if self.show_design_only {
+        if self.show_design != ShowDesign::Hide {
             self.paint_design(&painter, &global_design_vectors);
         } else {
             let paint_vectors = if fractal.animation.is_stopped() {
