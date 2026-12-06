@@ -58,8 +58,7 @@ pub struct FractalApp {
     #[serde(skip)]
     ui_state: UiState,
 
-    hovered_line: Option<usize>, // for coloring the hovered line neon green.
-    // NOTE: when dragging over a non green line, it will "pick up" the line
+    hovered_line: Option<usize>, // for coloring the hovered line neon green. // TODO: make this the usize and the ratio (0.0 - 1.0) to where on the line the nearest hit is.
     // TODO: include LineHandles in the hovered_line.
 
     // ANIMATION (temp values)
@@ -310,23 +309,45 @@ impl FractalApp {
         let Some(progress) = animation_progress else {
             return gdvs;
         };
+        // return owned vector, because we consumed the input vector.
         let generator_index = match gdvs.len() {
             0 => {
                 log::warn!(
-                    "The global design vectors Vec is empty. This should never happen. The initiator branch (index 0) should be there."
+                    "The global design vectors Vec is empty. The initiator branch (index 0) should always be there."
                 );
                 return gdvs;
             }
             1 => 0,
             _ => 1,
         };
-        // return owned vector, because we consumed the input vector.
-        let animation = &mut self.fractals[self.fractal_index].animation;
-        let cycle_angle = gdvs[0].delta.angle() - gdvs[generator_index].delta.angle();
-        let cycle_scale = gdvs[0].delta.length() / gdvs[generator_index].delta.length();
 
-        let point = gdvs[generator_index].start; // pre image: P of the spiral similarity
-        let point_image = gdvs[0].start; // image: P' of the spiral similarity
+        // projection branches
+        //   initialy (for a year) I projected the first generator (source) branch (branch[1]) onto the initiator (target) branch (branch[0])
+
+        // START HACKING HERE ------------------------------------------------------------------------------------------------------------------
+
+        let (source_branch, target_branch) = if self.fractals[self.fractal_index].replace_line {
+            (
+                Branch::from_point_vector_segment(gdvs[generator_index]),
+                Branch::from_point_vector_segment(gdvs[0]),
+            )
+        } else {
+            (
+                Branch::from_point_vector_segment(gdvs[generator_index]),
+                Branch::from_point_vector_segment(gdvs[0]),
+            )
+        };
+        // LEFT OFF HERE
+        // // NEW: Animation so far has been projected onto the initiator (base) branch.
+        // //   Now we need to be able to select any branch as the target branch and any branch as the source branch
+        // END HACKING
+
+        let animation = &mut self.fractals[self.fractal_index].animation;
+        let cycle_angle = target_branch.vec.angle() - source_branch.vec.angle();
+        let cycle_scale = target_branch.vec.length() / source_branch.vec.length();
+
+        let point = source_branch.start; // pre image: P of the spiral similarity
+        let point_image = target_branch.start; // image: P' of the spiral similarity
         let center = spiral_similarity_center(point, point_image, cycle_angle, cycle_scale)
             .unwrap_or(Pos2::new(0.0, 0.0)); // NOTE: This is actually OK: None means: identity tranformation: So pick your center at will.
         // To VISUALIZE:

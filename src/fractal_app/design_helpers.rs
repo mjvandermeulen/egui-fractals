@@ -69,12 +69,11 @@ pub fn reversible_lines_to_global_line_vectors(
         .collect()
 }
 
-// total google AI work.
-// calculates the distance to a line
-// returns:
-//   - distance
-//   - ratio of where on the line the closest point on the segment is between a and b
-//       e.g.: a: 0.0, b: 1.0  middle: 0.5
+/// Distance from point `p` to the segment `[a, b]`.
+///
+/// Returns `(distance, t)`, where `t` is the position of the closest point on
+/// the segment, clamped to `0.0..=1.0` (`0.0` at `a`, `1.0` at `b`, `0.5` in the middle).
+/// A zero-length segment returns `t = 0.5`.
 #[expect(clippy::many_single_char_names)] // LEARN from Claude: expect VS allow: expect will complain once the issue is fixed, and you can remove the attribute
 fn distance_to_line(p: Pos2, [a, b]: [Pos2; 2]) -> (f32, f32) {
     let v = b - a; // Segment vector
@@ -98,6 +97,14 @@ fn distance_to_line(p: Pos2, [a, b]: [Pos2; 2]) -> (f32, f32) {
     (p.distance(closest_point), t_clamped)
 }
 
+/// Finds the design line nearest to `local_pos`, within `threshold`.
+///
+/// Returns `(line_index, t)`, where `t` is the position of the closest point
+/// on that line (`0.0..=1.0`, see [`distance_to_line`]), or `None` if no line
+/// is within `threshold`. On equal distances, the later line wins.
+///
+/// `skip` is the number of lines to ignore at the start of `design_lines`,
+/// e.g. `1` to ignore the base line.
 pub fn closest_line(
     local_pos: Pos2,
     design_lines: &[ReversibleLine],
@@ -116,6 +123,9 @@ pub fn closest_line(
     nearest
 }
 
+/// Paints a line segment in `color`, with the last 20% in black to show its direction.
+///
+/// The stroke width is the segment's length times `width_length_ratio`.
 pub fn paint_directed_line_segment(
     painter: &Painter,
     dvec: &PointVectorSegment,
@@ -135,6 +145,14 @@ pub fn paint_directed_line_segment(
     );
 }
 
+/// Moves the dragged handle(s) of `line` by the current drag delta (scaled down by
+/// `fine_tune`), respecting the current [`LinesStyle`]:
+///
+/// - `Free`: only the dragged handle moves.
+/// - `Tree`: all lines share the base line's tip, so dragging a line's start
+///   moves the base tip instead, and dragging the base tip moves every line's start.
+/// - `Loop`: consecutive lines stay connected, so the neighbouring line's
+///   handle moves along.
 pub fn continue_dragging_line_handle(
     fractal_app: &mut FractalApp,
     from_screen: RectTransform,
@@ -202,6 +220,14 @@ pub fn continue_dragging_line_handle(
     }
 }
 
+/// Handles the `NewLine` state: while the pointer is down, inserts a new line
+/// ending at the pointer and switches to dragging its end handle.
+///
+/// Where the line starts depends on the [`LinesStyle`]:
+///
+/// - `Free`: at the pointer.
+/// - `Tree`: at the base line's tip.
+/// - `Loop`: at the start of the nearest non-base line, which the new line is inserted before.
 pub fn start_new_line(
     ui: &egui::Ui,
     fractal_app: &mut FractalApp,
@@ -241,6 +267,11 @@ pub fn start_new_line(
     }
 }
 
+/// Reorders and flips all non-base lines into a closed loop, starting at the
+/// base line's tip and ending at the base line's start.
+///
+/// Repeatedly picks the line handle closest to the current position, flipping
+/// the line (and toggling `reversed`) if its end handle was the closest.
 pub fn make_loop(fractal_app: &mut FractalApp) {
     let fractal = &mut fractal_app.fractals[fractal_app.fractal_index];
     let base = fractal.design_lines[0];
@@ -280,6 +311,12 @@ pub fn make_loop(fractal_app: &mut FractalApp) {
     fractal.design_lines.extend(new_dls);
 }
 
+/// Reconnects the design lines after the [`LinesStyle`] changed.
+///
+/// - `Free`: nothing to do.
+/// - `Tree`: attaches every non-base line to the base line's tip, flipping lines
+///   whose end handle was closer.
+/// - `Loop`: rebuilds the loop with [`make_loop`].
 pub fn handle_line_style_change(fractal_app: &mut FractalApp) {
     let fractal = &mut fractal_app.fractals[fractal_app.fractal_index];
     match fractal.lines_style {

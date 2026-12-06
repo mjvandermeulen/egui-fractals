@@ -1,6 +1,6 @@
 use egui::Pos2;
 
-use crate::fractal_app::structs_and_enums::PointVectorSegment;
+use crate::fractal_app::structs_and_enums::{Branch, BranchTransformation, PointVectorSegment};
 
 pub fn scale(reference: PointVectorSegment, target: PointVectorSegment) -> f32 {
     target.delta.length() / reference.delta.length()
