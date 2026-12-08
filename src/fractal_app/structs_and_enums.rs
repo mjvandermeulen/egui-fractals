@@ -104,58 +104,30 @@ impl PointVectorSegment {
             delta: end - start,
         }
     }
-}
 
-// paint_fractal structs
-
-#[derive(Debug, Clone, Copy)]
-// OPTI!!!: add length and add length factor to LineTransform,
-//   then the lengthfactor to calculate width does not need multiple length calcs
-//   (pythagoras sqrt is expensive)
-// only used in parallel_ and paint_fractal_helpers. If parallel gets fully removed,
-// then move this to paint_fractal_helpers and remove all `pub`
-
-// TODO move this to paint fractal helpers and remove 'pub'
-//
-// NOTE: This is internally identical to PointVectorSegement, but needed in a different part of the painting.
-// Mixing them up would cause an error. This is now prevented. The compiler won't allow using them interchangebly.
-pub struct Branch {
-    pub start: Pos2,
-    pub vec: Vec2,
-}
-
-impl Branch {
     #[must_use]
-    pub fn from_point_vector_segment(
-        PointVectorSegment { start, delta: vec }: PointVectorSegment,
-    ) -> Self {
-        Self { start, vec }
-    }
-
-    /// Constructs a child branch by performing the given `BranchTransform` on the current branch.
-    #[must_use]
-    pub fn child(&self, transformation: BranchTransformation) -> Self {
-        let start = self.start + transformation.base_rot_scale * self.vec;
-        let vec: Vec2 = transformation.rot * self.vec;
-        Self { start, vec }
+    pub fn projected_segment(&self, transformation: SegmentTransformation) -> Self {
+        let start = self.start + transformation.base_rot_scale * self.delta;
+        let delta: Vec2 = transformation.rot * self.delta;
+        Self { start, delta }
     }
     #[must_use]
     pub fn line(&self) -> [Pos2; 2] {
-        [self.start, self.start + self.vec]
+        [self.start, self.start + self.delta]
     }
     #[must_use]
     pub fn length(&self) -> f32 {
-        self.vec.length()
+        self.delta.length()
     }
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub struct BranchTransformation {
+pub struct SegmentTransformation {
     pub base_rot_scale: egui::emath::Rot2,
     pub rot: egui::emath::Rot2,
 }
 
-impl BranchTransformation {
+impl SegmentTransformation {
     #[must_use]
     pub fn from_design_vector(
         base: &PointVectorSegment,

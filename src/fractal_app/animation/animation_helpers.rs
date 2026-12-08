@@ -1,6 +1,6 @@
 use egui::Pos2;
 
-use crate::fractal_app::structs_and_enums::{Branch, BranchTransformation, PointVectorSegment};
+use crate::fractal_app::structs_and_enums::{PointVectorSegment, SegmentTransformation};
 
 pub fn scale(reference: PointVectorSegment, target: PointVectorSegment) -> f32 {
     target.delta.length() / reference.delta.length()
@@ -68,3 +68,35 @@ pub fn spiral_similarity_center(
 
     Some(Pos2::new(a_x, a_y))
 }
+
+// /// returns the [`Branch`] that matches the given path through transformations
+// ///
+// /// Example is wrong because of mirrored transformations.
+// ///
+// /// e.g.: When given [1,2,0] it will follow this path:
+// /// - second (index = 1) generator branch
+// /// - third child of that branch
+// /// - first child of that branch => This will be returned
+// ///
+// ///
+// pub fn branch_by_path(
+//     trunk: &Branch,
+//     transformations: &Vec<BranchTransformation>,
+//     p: Vec<usize>,
+// ) -> Branch {
+//     for node in p {
+//         let branch = *trunk;
+//         // copied from: `paint_fractal_lines`
+//         for parent_branch in &branches {
+//             for &transformation in transformations {
+//                 let current_branch = parent_branch.child(transformation);
+//                 paint_line(&current_branch);
+//                 // Criterion bench (2 ^ 19 test): wrapping in `if` gives a 8 - 12% improvement.
+//                 if d < max_depth {
+//                     new_branches.push(current_branch);
+//                 }
+//             }
+//         }
+//     }
+//     Branch::from_point_vector_segment(point_vector_segment)
+// }

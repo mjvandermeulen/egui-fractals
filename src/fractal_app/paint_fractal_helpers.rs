@@ -4,7 +4,7 @@ use egui::{Color32, Rect, Shape};
 
 use crate::fractal_app::animation::animation_structs_and_enums::AnimationProgress;
 
-use super::structs_and_enums::{Branch, BranchTransformation, Fractal};
+use super::structs_and_enums::{Fractal, PointVectorSegment, SegmentTransformation};
 
 const RAINBOW_COLORS: [Color32; 6] = [
     Color32::from_rgb(255, 0, 0),   // Red
@@ -35,9 +35,9 @@ pub fn paint_line_generator(
     color: Color32,
     depth: usize,
     max_depth: usize,
-) -> impl FnMut(&Branch) {
+) -> impl FnMut(&PointVectorSegment) {
     let final_depth = depth == max_depth;
-    move |branch: &Branch| {
+    move |segment: &PointVectorSegment| {
         let width = if fractal.replace_line {
             if final_depth {
                 fractal.fixed_final_line_width
@@ -45,9 +45,9 @@ pub fn paint_line_generator(
                 return; // only the final iteration is drawn
             }
         } else {
-            branch.length() * fractal.initiator_width_length_ratio
+            segment.length() * fractal.initiator_width_length_ratio
         };
-        let line = branch.line();
+        let line = segment.line();
         // culling (allowing for line width)
         if rect.intersects(Rect::from_two_pos(line[0], line[1]).expand(width / 2.0)) {
             shapes.push(Shape::line_segment(line, (width, color)));
@@ -64,9 +64,9 @@ pub fn paint_line_generator(
 #[must_use]
 pub fn paint_fractal_lines(
     rect: Rect,
-    trunk: Branch,
+    trunk: PointVectorSegment,
     fractal: &Fractal,
-    transformations: &Vec<BranchTransformation>,
+    transformations: &Vec<SegmentTransformation>,
     max_depth: usize,
     animation_progress: Option<AnimationProgress>,
 ) -> Vec<Shape> {
@@ -84,8 +84,8 @@ pub fn paint_fractal_lines(
         0,
         max_depth,
     )(&trunk); // generate closure and call immediately LEARN
-    let mut branches: Vec<Branch> = vec![trunk];
-    let mut new_branches: Vec<Branch> = Vec::new();
+    let mut branches: Vec<PointVectorSegment> = vec![trunk];
+    let mut new_branches: Vec<PointVectorSegment> = Vec::new();
 
     for d in 1..=max_depth {
         let mut color = line_color(d, color_offset, fractal);
@@ -115,7 +115,7 @@ pub fn paint_fractal_lines(
         //   Feel free to read it the other way around, which I think is more intuitive.
         for &transformation in transformations {
             for parent_branch in &branches {
-                let current_branch = parent_branch.child(transformation);
+                let current_branch = parent_branch.projected_segment(transformation);
                 paint_line(&current_branch);
                 // Criterion bench (2 ^ 19 test): wrapping in `if` gives a 8 - 12% improvement.
                 if d < max_depth {

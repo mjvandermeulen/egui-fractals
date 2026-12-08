@@ -26,8 +26,7 @@ use design_helpers::{
 use fractals::fractals;
 use paint_fractal_helpers::paint_fractal_lines;
 use structs_and_enums::{
-    Branch, BranchTransformation, Fractal, LineHandles, LinesStyle, PointVectorSegment,
-    ReversibleLine,
+    Fractal, LineHandles, LinesStyle, PointVectorSegment, ReversibleLine, SegmentTransformation,
 };
 use tools::max_depth_with_branches;
 use ui::{handle_keyboard_input, handle_mouse_input};
@@ -326,16 +325,10 @@ impl FractalApp {
 
         // START HACKING HERE ------------------------------------------------------------------------------------------------------------------
 
-        let (source_branch, target_branch) = if self.fractals[self.fractal_index].replace_line {
-            (
-                Branch::from_point_vector_segment(gdvs[generator_index]),
-                Branch::from_point_vector_segment(gdvs[0]),
-            )
+        let (source_segment, target_segment) = if self.fractals[self.fractal_index].replace_line {
+            (gdvs[generator_index], gdvs[0])
         } else {
-            (
-                Branch::from_point_vector_segment(gdvs[generator_index]),
-                Branch::from_point_vector_segment(gdvs[0]),
-            )
+            (gdvs[generator_index], gdvs[0])
         };
         // LEFT OFF HERE
         // // NEW: Animation so far has been projected onto the initiator (base) branch.
@@ -343,11 +336,11 @@ impl FractalApp {
         // END HACKING
 
         let animation = &mut self.fractals[self.fractal_index].animation;
-        let cycle_angle = target_branch.vec.angle() - source_branch.vec.angle();
-        let cycle_scale = target_branch.vec.length() / source_branch.vec.length();
+        let cycle_angle = target_segment.delta.angle() - source_segment.delta.angle();
+        let cycle_scale = target_segment.delta.length() / source_segment.delta.length();
 
-        let point = source_branch.start; // pre image: P of the spiral similarity
-        let point_image = target_branch.start; // image: P' of the spiral similarity
+        let point = source_segment.start; // pre image: P of the spiral similarity
+        let point_image = target_segment.start; // image: P' of the spiral similarity
         let center = spiral_similarity_center(point, point_image, cycle_angle, cycle_scale)
             .unwrap_or(Pos2::new(0.0, 0.0)); // NOTE: This is actually OK: None means: identity tranformation: So pick your center at will.
         // To VISUALIZE:
@@ -420,15 +413,15 @@ impl FractalApp {
         let rect = painter.clip_rect();
 
         let initiator = global_design_vectors[0];
-        let transformations: Vec<BranchTransformation> = global_design_vectors[1..]
+        let transformations: Vec<SegmentTransformation> = global_design_vectors[1..]
             .iter()
             .flat_map(|line| {
-                let mut line_transforms: Vec<BranchTransformation> =
-                    vec![BranchTransformation::from_design_vector(
+                let mut line_transforms: Vec<SegmentTransformation> =
+                    vec![SegmentTransformation::from_design_vector(
                         &initiator, *line, false,
                     )];
                 if fractal.mirror {
-                    line_transforms.push(BranchTransformation::from_design_vector(
+                    line_transforms.push(SegmentTransformation::from_design_vector(
                         &initiator, *line, true,
                     ));
                 }
@@ -438,7 +431,7 @@ impl FractalApp {
 
         let shapes = paint_fractal_lines(
             rect,
-            Branch::from_point_vector_segment(initiator),
+            initiator,
             fractal,
             &transformations,
             fractal.depth,

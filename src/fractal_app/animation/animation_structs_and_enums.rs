@@ -10,7 +10,7 @@ use crate::fractal_app::animation::player_state::{PlayerState, ReverseMode};
 pub enum AnimationZoomStyle {
     Zoom,                           // zoom without rotation
     CustomZoomCenter(Option<Pos2>), // zoom with custom zoom center, no rotation. when selecting, the center still needs to be set: No: it will be (0,0).
-    ChildToParent, // rotate and scale (spiral identity) child branch to parent branch
+    ChildToParent, // rotate and scale (spiral identity) child branch to parent branch (segment)
 }
 
 //
