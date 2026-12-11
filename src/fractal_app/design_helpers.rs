@@ -25,12 +25,12 @@ use super::{FractalApp, LineHandles, LinesStyle, ReversibleLine, structs_and_enu
 
 pub fn closest_line_handle(
     local_pos: Pos2,
-    dl: &ReversibleLine,
+    rl: &ReversibleLine,
     threshold: f32,
 ) -> Option<(usize, f32)> {
     let mut min = threshold;
     let mut result: Option<(usize, f32)> = None;
-    for (end_index, end_point) in dl.line.iter().enumerate() {
+    for (end_index, end_point) in rl.line.iter().enumerate() {
         let d = local_pos.distance(*end_point);
         if d <= min {
             min = d;
@@ -47,11 +47,11 @@ pub fn hovered_line_handle(t: f32) -> LineHandles {
     }
 }
 
-pub fn closest_handle(pos: Pos2, dlines: &[ReversibleLine], threshold: f32) -> Option<[usize; 2]> {
+pub fn closest_handle(pos: Pos2, rlines: &[ReversibleLine], threshold: f32) -> Option<[usize; 2]> {
     let mut min = threshold;
     let mut nearest_handle: Option<[usize; 2]> = None;
-    for (i, dl) in dlines.iter().enumerate() {
-        if let Some((closest, dist)) = closest_line_handle(pos, dl, min) {
+    for (i, rl) in rlines.iter().enumerate() {
+        if let Some((closest, dist)) = closest_line_handle(pos, rl, min) {
             min = dist;
             nearest_handle = Some([i, closest]);
         }
@@ -65,38 +65,11 @@ pub fn reversible_lines_to_global_line_vectors(
 ) -> Vec<PointVectorSegment> {
     local_canvas_lines
         .iter()
-        .map(|design_line| PointVectorSegment::from_reversible_line(*design_line, to_screen))
+        .map(|design_line| {
+            PointVectorSegment::from_local_reversible_line_to_global(*design_line, to_screen)
+        })
         .collect()
 }
-
-/// Distance from point `p` to the segment `[a, b]`.
-///
-/// Returns `(distance, t)`, where `t` is the position of the closest point on
-/// the segment, clamped to `0.0..=1.0` (`0.0` at `a`, `1.0` at `b`, `0.5` in the middle).
-/// A zero-length segment returns `t = 0.5`.
-#[expect(clippy::many_single_char_names)] // LEARN from Claude: expect VS allow: expect will complain once the issue is fixed, and you can remove the attribute
-fn distance_to_line(p: Pos2, [a, b]: [Pos2; 2]) -> (f32, f32) {
-    let v = b - a; // Segment vector
-    let u = p - a; // Vector to point
-
-    let v_len_sq = v.length_sq();
-    if v_len_sq == 0.0 {
-        return (p.distance(a), 0.5); // Segment is a single point
-    }
-
-    // Project vector u onto v to get parameter t
-    let t = u.dot(v) / v_len_sq;
-
-    // Clamp t to keep the closest point on the segment
-    let t_clamped = t.clamp(0.0, 1.0);
-
-    // Calculate closest point coordinates
-    let closest_point = a + v * t_clamped;
-
-    // Return Euclidean distance and t
-    (p.distance(closest_point), t_clamped)
-}
-
 /// Finds the design line nearest to `local_pos`, within `threshold`.
 ///
 /// Returns `(line_index, t)`, where `t` is the position of the closest point
@@ -114,7 +87,7 @@ pub fn closest_line(
     let mut min: f32 = threshold;
     let mut nearest: Option<(usize, f32)> = None;
     for (line_index, design_line) in design_lines.iter().enumerate().skip(skip) {
-        let (d, t) = distance_to_line(local_pos, design_line.line);
+        let (d, _, t) = design_line.distance_sq_plus(local_pos);
         if d <= min {
             min = d;
             nearest = Some((line_index, t));

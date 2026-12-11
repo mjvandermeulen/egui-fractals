@@ -10,31 +10,6 @@ pub enum ShowDesign {
     ShowToggled,
 }
 
-pub struct NearestPoint {
-    target: Pos2,
-    best_distance_sq: f32, // no need for an Option, only checked if point is Some
-    pub point: Option<Pos2>,
-}
-
-impl NearestPoint {
-    #[expect(dead_code)]
-    pub fn new(target: Pos2) -> Self {
-        Self {
-            target,
-            best_distance_sq: f32::INFINITY, // never used before overwritten.. could be any number
-            point: None,
-        }
-    }
-
-    #[expect(dead_code)]
-    pub fn observe(&mut self, candidate: Pos2) {
-        let d = self.target.distance_sq(candidate);
-        if self.point.is_none() || self.best_distance_sq > d {
-            self.best_distance_sq = d;
-            self.point = Some(candidate);
-        }
-    }
-}
 #[derive(PartialEq, Eq, Clone, Copy)]
 pub enum UiState {
     Idle,
@@ -63,6 +38,22 @@ pub struct ReversibleLine {
     pub line: [Pos2; 2],
     pub reversed: bool,
 }
+
+impl ReversibleLine {
+    /// Finds the point on this line closest to `target`.
+    ///
+    /// Returns a tuple of:
+    /// - the squared distance from `target` to the segment,
+    /// - the closest point on the segment,
+    /// - the parameter `t` in `[0, 1]` locating that point along the segment
+    ///   (`0.0` is at self.line[0], `1.0` is at self.line[1]), ignoring the reversed flag,
+    ///
+    /// For a degenerate segment (zero length), self.line[0] is returned
+    /// with `t = 0.5`.
+    pub fn distance_sq_plus(&self, target: Pos2) -> (f32, Pos2, f32) {
+        PointVectorSegment::from_line(self.line).distance_sq_plus(target)
+    }
+}
 #[derive(PartialEq, Debug, Clone, Deserialize, Serialize)]
 pub struct Fractal {
     pub name: String,
@@ -79,8 +70,6 @@ pub struct Fractal {
     pub animation: Animation,
 }
 
-// design structs
-
 /// Line segment, determined by:
 /// - start: Start point.
 /// - delta: The vector that maps the start to the endpoint.
@@ -92,7 +81,7 @@ pub struct PointVectorSegment {
 
 impl PointVectorSegment {
     #[must_use]
-    pub fn from_reversible_line(
+    pub fn from_local_reversible_line_to_global(
         ReversibleLine { line, reversed }: ReversibleLine,
         to_screen: RectTransform,
     ) -> Self {
@@ -104,10 +93,17 @@ impl PointVectorSegment {
             delta: end - start,
         }
     }
+    #[must_use]
+    pub fn from_line(line: [Pos2; 2]) -> Self {
+        Self {
+            start: line[0],
+            delta: line[1] - line[0],
+        }
+    }
 
     #[must_use]
-    pub fn projected_segment(&self, transformation: SegmentTransformation) -> Self {
-        let start = self.start + transformation.base_rot_scale * self.delta;
+    pub fn transform(&self, transformation: SegmentTransformation) -> Self {
+        let start = self.start + transformation.start_rot_scale * self.delta;
         let delta: Vec2 = transformation.rot * self.delta;
         Self { start, delta }
     }
@@ -119,27 +115,49 @@ impl PointVectorSegment {
     pub fn length(&self) -> f32 {
         self.delta.length()
     }
+
+    #[must_use]
+    /// Finds the point on this segment closest to `target`.
+    ///
+    /// Returns a tuple of:
+    /// - the squared distance from `target` to the segment,
+    /// - the closest point on the segment,
+    /// - the parameter `t` in `[0, 1]` locating that point along the segment
+    ///   (`0.0` is the start, `1.0` is the end).
+    ///
+    /// For a degenerate segment (zero length), the start point is returned
+    /// with `t = 0.5`.
+    pub fn distance_sq_plus(&self, target: Pos2) -> (f32, Pos2, f32) {
+        let len_sq = self.delta.length_sq();
+        if len_sq == 0.0 {
+            (self.start.distance(target), self.start, 0.5)
+        } else {
+            let t = ((target - self.start).dot(self.delta) / len_sq).clamp(0.0, 1.0);
+            let closest = self.start + self.delta * t;
+            (closest.distance_sq(target), closest, t)
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct SegmentTransformation {
-    pub base_rot_scale: egui::emath::Rot2,
-    pub rot: egui::emath::Rot2,
+    pub start_rot_scale: egui::emath::Rot2, // scaled rotation projection of the source PointVectorSegment start onto the target start
+    pub rot: egui::emath::Rot2, // scaled rotation projection of the source delta onto the target delta
 }
 
 impl SegmentTransformation {
     #[must_use]
-    pub fn from_design_vector(
+    pub fn from_point_vector_segments(
         base: &PointVectorSegment,
         design_line: PointVectorSegment,
         mirrored: bool,
     ) -> Self {
-        let base_to_dcl: Vec2 = design_line.start - base.start;
+        let starts_delta: Vec2 = design_line.start - base.start;
         let mirror_sign: f32 = if mirrored { -1.0 } else { 1.0 };
         Self {
-            base_rot_scale: base_to_dcl.length() / base.delta.length()
+            start_rot_scale: starts_delta.length() / base.delta.length()
                 * egui::emath::Rot2::from_angle(
-                    mirror_sign * (base_to_dcl.angle() - base.delta.angle()),
+                    mirror_sign * (starts_delta.angle() - base.delta.angle()),
                 ),
             rot: design_line.delta.length() / base.delta.length()
                 * egui::emath::Rot2::from_angle(

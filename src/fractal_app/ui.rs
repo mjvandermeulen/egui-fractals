@@ -182,6 +182,7 @@ pub fn handle_mouse_input(
     });
 
     let hov_response = ui.interact(rect, id, egui::Sense::hover());
+    // LEFT OFF HERE: use new NearestSegment
     let hover = read_hover(fractal_app, &hov_response, from_screen);
 
     match fractal_app.ui_state {

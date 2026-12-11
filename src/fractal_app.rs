@@ -171,7 +171,7 @@ impl FractalApp {
                 );
             } else {
                 ui.add(
-                    egui::Slider::new(&mut fractal.initiator_width_length_ratio, 0.001..=0.07)
+                    egui::Slider::new(&mut fractal.initiator_width_length_ratio, 0.001..=0.20)
                         .custom_formatter(|x, _| format!("{:.1}%", x * 100.0))
                         .text("width % of line length"),
                 );
@@ -417,11 +417,11 @@ impl FractalApp {
             .iter()
             .flat_map(|line| {
                 let mut line_transforms: Vec<SegmentTransformation> =
-                    vec![SegmentTransformation::from_design_vector(
+                    vec![SegmentTransformation::from_point_vector_segments(
                         &initiator, *line, false,
                     )];
                 if fractal.mirror {
-                    line_transforms.push(SegmentTransformation::from_design_vector(
+                    line_transforms.push(SegmentTransformation::from_point_vector_segments(
                         &initiator, *line, true,
                     ));
                 }
@@ -497,27 +497,34 @@ impl eframe::App for FractalApp {
         let mut animation_progress: Option<AnimationProgress> = None;
         let global_design_vectors =
             reversible_lines_to_global_line_vectors(&fractal.design_lines, to_screen);
-        if self.show_design != ShowDesign::Hide {
-            self.paint_design(&painter, &global_design_vectors);
-        } else {
-            let paint_vectors = if fractal.animation.is_stopped() {
-                global_design_vectors
-            } else {
-                if fractal.animation.not_paused_or_stopped() {
-                    painter.ctx().request_repaint();
-                }
-                let generator_index: usize = usize::from(global_design_vectors.len() != 1);
-                let cycle_scale = scale(
-                    global_design_vectors[generator_index],
-                    global_design_vectors[0],
-                );
-                animation_progress = Some(AnimationProgress::new_from_cycle_scale(
-                    cycle_scale as f64,
-                    &fractal.animation,
-                ));
-                self.animation_paint_vectors(global_design_vectors, animation_progress, to_screen)
-            };
-            self.paint_fractal(&painter, &paint_vectors, animation_progress);
+        match self.show_design {
+            ShowDesign::ShowToggled | ShowDesign::ShowPressed => {
+                self.paint_design(&painter, &global_design_vectors);
+            }
+            ShowDesign::Hide => {
+                let paint_vectors = if fractal.animation.is_stopped() {
+                    global_design_vectors
+                } else {
+                    if fractal.animation.not_paused_or_stopped() {
+                        painter.ctx().request_repaint();
+                    }
+                    let generator_index: usize = usize::from(global_design_vectors.len() != 1);
+                    let cycle_scale = scale(
+                        global_design_vectors[generator_index],
+                        global_design_vectors[0],
+                    );
+                    animation_progress = Some(AnimationProgress::new_from_cycle_scale(
+                        cycle_scale as f64,
+                        &fractal.animation,
+                    ));
+                    self.animation_paint_vectors(
+                        global_design_vectors,
+                        animation_progress,
+                        to_screen,
+                    )
+                };
+                self.paint_fractal(&painter, &paint_vectors, animation_progress);
+            }
         }
 
         // Make sure we allocate what we used (everything)

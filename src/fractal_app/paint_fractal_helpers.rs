@@ -115,7 +115,7 @@ pub fn paint_fractal_lines(
         //   Feel free to read it the other way around, which I think is more intuitive.
         for &transformation in transformations {
             for parent_branch in &branches {
-                let current_branch = parent_branch.projected_segment(transformation);
+                let current_branch = parent_branch.transform(transformation);
                 paint_line(&current_branch);
                 // Criterion bench (2 ^ 19 test): wrapping in `if` gives a 8 - 12% improvement.
                 if d < max_depth {

@@ -66,6 +66,10 @@ graph TD
 
 ### Animation bigger tasks and ideas
 
+- [ ] Issue: Currently, when selecting a zoom center, the animation is ignored, as if the design is showing. We may need 3 coordinate systems, but prob not.
+    - [ ] local (design)
+    - [ ] global static (non animated paint coords)
+    - [ ] animation (e.g.: When I select the start of branch 0,0,0 (grandchild of the first generator by following the first generator transformation), it should pick the start of the design line, no matter if animating or not.)
 - [ ] KOCH
 - [ ] Grow the branchs vs more opaque: only draw first .phase part of the branch. (direction???)
 - [ ] Snap points / lengths to
