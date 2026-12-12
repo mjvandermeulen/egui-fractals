@@ -188,8 +188,18 @@ pub fn handle_mouse_input(
     match fractal_app.ui_state {
         UiState::Idle => {
             if let Some((line, t)) = hover {
-                if click_and_drag_response.is_pointer_button_down_on() {
-                    fractal_app.ui_state = UiState::DragHandles(line, hovered_line_handle(t));
+                if click_and_drag_response.drag_started()
+                    && let Some(origin) = ui.input(|i| i.pointer.press_origin())
+                    && let Some(current) = click_and_drag_response.interact_pointer_pos()
+                {
+                    let handles = hovered_line_handle(t);
+                    fractal_app.ui_state = UiState::DragHandles(line, handles);
+                    drag_line_handle(
+                        fractal_app,
+                        from_screen.scale() * ((current - origin) / fractal_app.fine_tune),
+                        line,
+                        &handles,
+                    );
                 } else if click_and_drag_response.double_clicked() {
                     reverse_line(fractal_app, line);
                 }
@@ -212,7 +222,7 @@ pub fn handle_mouse_input(
             }
         }
         UiState::DragHandles(line, handles) => {
-            if click_and_drag_response.is_pointer_button_down_on() {
+            if click_and_drag_response.dragged() {
                 drag_line_handle(
                     fractal_app,
                     from_screen.scale()
