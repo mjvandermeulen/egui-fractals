@@ -1,3 +1,4 @@
+use egui::Vec2;
 use egui::{Color32, Painter, Pos2, Response, Stroke, emath::RectTransform};
 
 use super::structs_and_enums::PointVectorSegment;
@@ -126,24 +127,22 @@ pub fn paint_directed_line_segment(
 ///   moves the base tip instead, and dragging the base tip moves every line's start.
 /// - `Loop`: consecutive lines stay connected, so the neighbouring line's
 ///   handle moves along.
-pub fn continue_dragging_line_handle(
+pub fn drag_line_handle(
     fractal_app: &mut FractalApp,
-    from_screen: RectTransform,
-    to_screen: RectTransform,
-    click_and_drag_response: &Response,
+    local_drag_delta: Vec2,
     line: usize,
     handles: &LineHandles,
 ) {
     let fractal = &mut fractal_app.fractals[fractal_app.fractal_index];
-
+    // TODO: remove
+    // let drag_delta =
+    //     from_screen.scale() * (click_and_drag_response.drag_delta() / fractal_app.fine_tune);
     let target_handles: Vec<(usize, usize, Pos2)> = match handles {
         LineHandles::SingleHandle(end_index) => {
             vec![(
                 line,
                 *end_index,
-                from_screen
-                    * (to_screen * fractal.design_lines[line].line[*end_index]
-                        + click_and_drag_response.drag_delta() / fractal_app.fine_tune),
+                fractal.design_lines[line].line[*end_index] + local_drag_delta,
             )]
         }
         LineHandles::BothHandles => {
@@ -152,9 +151,7 @@ pub fn continue_dragging_line_handle(
                 handles.push((
                     line,
                     end_index,
-                    from_screen
-                        * (to_screen * fractal.design_lines[line].line[end_index]
-                            + click_and_drag_response.drag_delta() / fractal_app.fine_tune),
+                    fractal.design_lines[line].line[end_index] + local_drag_delta,
                 ));
             }
             handles

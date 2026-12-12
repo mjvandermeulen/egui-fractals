@@ -6,7 +6,7 @@ use super::{
     FractalApp, UiState,
     animation::animation_structs_and_enums::AnimationZoomStyle,
     design_helpers::{
-        closest_line, continue_dragging_line_handle, hovered_line_handle, make_loop, start_new_line,
+        closest_line, drag_line_handle, hovered_line_handle, make_loop, start_new_line,
     },
     structs_and_enums::LinesStyle,
     tools::max_depth_with_branches,
@@ -213,11 +213,10 @@ pub fn handle_mouse_input(
         }
         UiState::DragHandles(line, handles) => {
             if click_and_drag_response.is_pointer_button_down_on() {
-                continue_dragging_line_handle(
+                drag_line_handle(
                     fractal_app,
-                    from_screen,
-                    to_screen,
-                    &click_and_drag_response,
+                    from_screen.scale()
+                        * (click_and_drag_response.drag_delta() / fractal_app.fine_tune),
                     line,
                     &handles,
                 );
