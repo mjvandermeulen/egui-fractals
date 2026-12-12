@@ -10,7 +10,7 @@ pub enum ShowDesign {
     ShowToggled,
 }
 
-#[derive(PartialEq, Eq, Clone, Copy)]
+#[derive(PartialEq, Eq, Clone, Copy, Debug)]
 pub enum UiState {
     Idle,
     SelectCustomZoomCenter,
@@ -51,7 +51,7 @@ impl ReversibleLine {
     /// For a degenerate segment (zero length), self.line[0] is returned
     /// with `t = 0.5`.
     pub fn distance_sq_plus(&self, target: Pos2) -> (f32, Pos2, f32) {
-        PointVectorSegment::from_line(self.line).distance_sq_plus(target)
+        PointVectorSegment::from(self.line).distance_sq_plus(target)
     }
 }
 #[derive(PartialEq, Debug, Clone, Deserialize, Serialize)]
@@ -82,23 +82,14 @@ pub struct PointVectorSegment {
 impl PointVectorSegment {
     #[must_use]
     pub fn from_local_reversible_line_to_global(
-        ReversibleLine { line, reversed }: ReversibleLine,
+        ReversibleLine {
+            line: [a, b],
+            reversed,
+        }: ReversibleLine,
         to_screen: RectTransform,
     ) -> Self {
-        let (a, b) = (line[0], line[1]);
-        let (start, end) = if reversed { (b, a) } else { (a, b) };
-        let (start, end) = (to_screen * start, to_screen * end);
-        Self {
-            start,
-            delta: end - start,
-        }
-    }
-    #[must_use]
-    pub fn from_line(line: [Pos2; 2]) -> Self {
-        Self {
-            start: line[0],
-            delta: line[1] - line[0],
-        }
+        let [start, end] = if reversed { [b, a] } else { [a, b] };
+        [to_screen * start, to_screen * end].into()
     }
 
     #[must_use]
@@ -135,6 +126,15 @@ impl PointVectorSegment {
             let t = ((target - self.start).dot(self.delta) / len_sq).clamp(0.0, 1.0);
             let closest = self.start + self.delta * t;
             (closest.distance_sq(target), closest, t)
+        }
+    }
+}
+
+impl From<[Pos2; 2]> for PointVectorSegment {
+    fn from([start, end]: [Pos2; 2]) -> Self {
+        Self {
+            start,
+            delta: end - start,
         }
     }
 }
