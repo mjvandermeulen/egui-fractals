@@ -25,9 +25,7 @@ use design_helpers::{
 };
 use fractals::fractals;
 use paint_fractal_helpers::paint_fractal_lines;
-use structs_and_enums::{
-    Fractal, LineHandles, LinesStyle, PointVectorSegment, ReversibleLine, SegmentTransformation,
-};
+use structs_and_enums::{Fractal, LineHandles, LinesStyle, PointVectorSegment, ReversibleLine};
 use tools::max_depth_with_branches;
 use ui::{handle_keyboard_input, handle_mouse_input};
 
@@ -36,6 +34,7 @@ use bench_helpers::save_bench_prep_parallel_struct_to_json;
 
 use crate::fractal_app::{
     animation::animation_structs_and_enums::{AnimationZoomStyle, Triangle},
+    paint_fractal_helpers::construct_transformations,
     structs_and_enums::{ShowDesign, UiState},
     tools::scale_and_rotate_point,
 };
@@ -297,7 +296,7 @@ impl FractalApp {
         handle_keyboard_input(ui, self);
         handle_mouse_input(ui, self, to_screen, painter.clip_rect());
     }
-    // #[expect(clippy::needless_pass_by_value)] // NO LONGER NEEDED, BECAUSE OF NEW CHECK WITH EARLY RETURN LEARN. We want to consume the input vector, to force a more functional programming style. This is a design choice, not a performance choice.
+
     #[must_use]
     fn animation_paint_vectors(
         &mut self,
@@ -412,26 +411,11 @@ impl FractalApp {
         let fractal = &self.fractals[self.fractal_index];
         let rect = painter.clip_rect();
 
-        let initiator = global_design_vectors[0];
-        let transformations: Vec<SegmentTransformation> = global_design_vectors[1..]
-            .iter()
-            .flat_map(|line| {
-                let mut line_transforms: Vec<SegmentTransformation> =
-                    vec![SegmentTransformation::from_point_vector_segments(
-                        &initiator, *line, false,
-                    )];
-                if fractal.mirror {
-                    line_transforms.push(SegmentTransformation::from_point_vector_segments(
-                        &initiator, *line, true,
-                    ));
-                }
-                line_transforms
-            })
-            .collect();
+        let transformations = construct_transformations(fractal, global_design_vectors);
 
         let shapes = paint_fractal_lines(
             rect,
-            initiator,
+            global_design_vectors[0],
             fractal,
             &transformations,
             fractal.depth,

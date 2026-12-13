@@ -6,6 +6,29 @@ use crate::fractal_app::animation::animation_structs_and_enums::AnimationProgres
 
 use super::structs_and_enums::{Fractal, PointVectorSegment, SegmentTransformation};
 
+pub fn construct_transformations(
+    fractal: &Fractal,
+    design_segments: &[PointVectorSegment],
+) -> Vec<SegmentTransformation> {
+    let initiator = design_segments[0];
+    design_segments[1..]
+        .iter()
+        // use flatmap, because every iteration yields a vec, since it can create a mirrored transformation as well.
+        .flat_map(|line| {
+            let mut line_transforms: Vec<SegmentTransformation> =
+                vec![SegmentTransformation::from_point_vector_segments(
+                    &initiator, *line, false,
+                )];
+            if fractal.mirror {
+                line_transforms.push(SegmentTransformation::from_point_vector_segments(
+                    &initiator, *line, true,
+                ));
+            }
+            line_transforms
+        })
+        .collect()
+}
+
 const RAINBOW_COLORS: [Color32; 6] = [
     Color32::from_rgb(255, 0, 0),   // Red
     Color32::from_rgb(255, 127, 0), // Orange
