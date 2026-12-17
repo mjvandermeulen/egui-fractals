@@ -1,5 +1,30 @@
 # Animation no rotation:
 
+# Follow the path
+
+- Path[0,1,0,2]
+
+The animation elapsed: animation.ln_scale.
+
+PathStep struct:
+
+- step_ln_scale // total "time" this step takes.
+- step_scale
+- step_rotation
+- step_translation?
+
+Then
+PathSteps[] steps.get(n).or_else(|| v.last()) see Claude.
+
+PathSteps {
+steps: Pathsteps,
+elapsed_steps, usize
+phase: f32. // Truly helpfull now.
+<!-- needed? -->
+repeated_cycles: Option(usize) // How many complete steps have been repeated
+
+}
+
 # Koch zoom in:
 
 Steps:
@@ -48,7 +73,7 @@ removed, since no improvement found: reason: long Shapes Vecs?
 
 ## This mermaid is outdated.
 
-Make it work again: Now multiple functions when animating. (functional programming ish ish ish)
+Make this mermaid work again: Now multiple functions when animating. (functional programming ish ish ish)
 
 ```mermaid
 graph TD

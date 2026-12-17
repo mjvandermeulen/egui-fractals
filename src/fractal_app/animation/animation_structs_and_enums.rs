@@ -154,7 +154,7 @@ pub struct AnimationProgress {
 
 impl AnimationProgress {
     pub fn new_from_cycle_scale(cycle_scale: f64, animation: &Animation) -> Self {
-        let elapsed_cycles = animation.ln_scale / cycle_scale.ln(); // convert ln_scale to elapsed_cycles
+        let elapsed_cycles = animation.ln_scale / cycle_scale.ln();
         let phase: f32 = elapsed_cycles.rem_euclid(1.0) as f32; // NOTE: -4.3.fract = -0.3 which is wrong.
         let loop_cycle = animation.loop_cycle as f64;
 
@@ -187,9 +187,9 @@ impl AnimationProgress {
 }
 #[derive(PartialEq, Eq)]
 pub struct Triangle {
-    a: Pos2,
-    b: Pos2,
-    c: Pos2,
+    pub a: Pos2,
+    pub b: Pos2,
+    pub c: Pos2,
 }
 
 impl Triangle {

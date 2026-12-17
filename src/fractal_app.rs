@@ -34,7 +34,7 @@ use bench_helpers::save_bench_prep_parallel_struct_to_json;
 
 use crate::fractal_app::{
     animation::animation_structs_and_enums::{AnimationZoomStyle, Triangle},
-    paint_fractal_helpers::construct_transformations,
+    paint_fractal_helpers::{segments_from_path, transformations_from_design},
     structs_and_enums::{ShowDesign, UiState},
     tools::scale_and_rotate_point,
 };
@@ -300,20 +300,20 @@ impl FractalApp {
     #[must_use]
     fn animation_paint_vectors(
         &mut self,
-        gdvs: Vec<PointVectorSegment>, // global design vectors, consumed.
+        design_segments: Vec<PointVectorSegment>, // global design vectors, consumed.
         animation_progress: Option<AnimationProgress>,
         to_screen: RectTransform,
     ) -> Vec<PointVectorSegment> {
         let Some(progress) = animation_progress else {
-            return gdvs;
+            return design_segments;
         };
         // return owned vector, because we consumed the input vector.
-        let generator_index = match gdvs.len() {
+        let generator_index = match design_segments.len() {
             0 => {
                 log::warn!(
                     "The global design vectors Vec is empty. The initiator branch (index 0) should always be there."
                 );
-                return gdvs;
+                return design_segments;
             }
             1 => 0,
             _ => 1,
@@ -323,11 +323,15 @@ impl FractalApp {
         //   initialy (for a year) I projected the first generator (source) branch (branch[1]) onto the initiator (target) branch (branch[0])
 
         // START HACKING HERE ------------------------------------------------------------------------------------------------------------------
-
-        let (source_segment, target_segment) = if self.fractals[self.fractal_index].replace_line {
-            (gdvs[generator_index], gdvs[0])
+        // LEFT OFF HERE: move this out of here, and use the same in painting: if it works it works
+        let transformations =
+            transformations_from_design(&self.fractals[self.fractal_index], &design_segments);
+        let (source_segment, target_segment) = if let Some((parent, child)) =
+            segments_from_path(&design_segments, &transformations, &[0, 1, 0, 1])
+        {
+            (child, design_segments[0]) // Project the child onto the parent segment.
         } else {
-            (gdvs[generator_index], gdvs[0])
+            (design_segments[generator_index], design_segments[0])
         };
         // LEFT OFF HERE
         // // NEW: Animation so far has been projected onto the initiator (base) branch.
@@ -377,10 +381,10 @@ impl FractalApp {
         // HACKING HERE ------------------------------------------------------------------------------------------------------------------
 
         scale_rotate_and_translate_segments(
-            &gdvs,
+            &design_segments,
             center,
-            scale,
             rotation,
+            scale,
             custom_center_translation,
         )
     }
@@ -411,7 +415,7 @@ impl FractalApp {
         let fractal = &self.fractals[self.fractal_index];
         let rect = painter.clip_rect();
 
-        let transformations = construct_transformations(fractal, global_design_vectors);
+        let transformations = transformations_from_design(fractal, global_design_vectors);
 
         let shapes = paint_fractal_lines(
             rect,
@@ -424,6 +428,15 @@ impl FractalApp {
 
         self.latest_painted_line_count = shapes.len();
         painter.extend(shapes);
+        if let Some(Triangle {
+            a: center,
+            b: point,
+            c: point_image,
+        }) = self.spiral_similarity_trangle
+        {
+            painter.line_segment([center, point], Stroke::new(2.0, Color32::GREEN));
+            // painter.line_segment([center, point_image], Stroke::new(2.0, Color32::RED));
+        }
     }
 }
 

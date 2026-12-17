@@ -6,7 +6,9 @@ use crate::fractal_app::animation::animation_structs_and_enums::AnimationProgres
 
 use super::structs_and_enums::{Fractal, PointVectorSegment, SegmentTransformation};
 
-pub fn construct_transformations(
+// TODO!!!! this should only be called once.
+// move to general helpers.rs  TODO!!!
+pub fn transformations_from_design(
     fractal: &Fractal,
     design_segments: &[PointVectorSegment],
 ) -> Vec<SegmentTransformation> {
@@ -27,6 +29,51 @@ pub fn construct_transformations(
             line_transforms
         })
         .collect()
+}
+
+/// Returns the `(parent, child)` [`PointVectorSegment`]s reached by following
+/// `path` through the fractal, starting from the initiator (`design_segments[0]`).
+///
+/// Each entry in `path` is an index into `transformations`, applied to the
+/// segment produced by the previous step. The child is the final segment, and
+/// the parent is the segment it was transformed from.
+///
+/// e.g. `path = [1, 5, 2, 6]`:
+/// - the initiator is transformed by `transformations[1]`
+/// - that result is transformed by `transformations[5]`
+/// - that result is transformed by `transformations[2]`, yielding the `parent_segment`
+/// - the `parent_segment` is transformed by `transformations[6]`, yielding the `child_segment`
+///
+/// For an empty `path`, both parent and child are the initiator.
+///
+/// Returns `None` if there are fewer than two design segments.
+// TODO: move to helpers.rs
+pub fn segments_from_path(
+    design_segments: &[PointVectorSegment],
+    transformations: &[SegmentTransformation],
+    path: &[usize],
+) -> Option<(PointVectorSegment, PointVectorSegment)> {
+    if design_segments.len() < 2 {
+        return None;
+    }
+    // // start at the initiator; both are overwritten on the first step
+    // let mut parent_segment = design_segments[0];
+    // let mut child_segment = design_segments[0];
+    // for &t in path {
+    //     parent_segment = child_segment;
+    //     child_segment = parent_segment.transform(transformations.get(t).copied()?);
+    // }
+    // Some((parent_segment, child_segment))
+    let initiator = design_segments[0];
+    path.iter()
+        // Claude: try_fold is the ?-friendly version of fold.
+        // Maarten: The closure will yield `None` if .get(t).copied() yields None
+        // Maarten: Folding makes sense here, since we're folding a slice into a tuple.
+        .try_fold((initiator, initiator), |(_, child), &t| {
+            // NOTE the `?`
+            let next = child.transform(transformations.get(t).copied()?);
+            Some((child, next))
+        })
 }
 
 const RAINBOW_COLORS: [Color32; 6] = [

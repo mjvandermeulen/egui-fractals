@@ -13,8 +13,8 @@ pub mod player_state;
 pub fn scale_rotate_and_translate_segments(
     segments: &[PointVectorSegment],
     rotation_center: Pos2,
-    scale: f32,
     rotation: Rot2,
+    scale: f32,
     translation: Option<Vec2>,
 ) -> Vec<PointVectorSegment> {
     let translation = translation.unwrap_or(Vec2::ZERO);

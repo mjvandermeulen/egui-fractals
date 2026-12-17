@@ -4,10 +4,12 @@ use serde::{Deserialize, Serialize};
 use super::animation::animation_structs_and_enums::Animation;
 
 #[derive(PartialEq, Eq)]
+
+// TODO!!!! rename to Show, since Hide does not makes sense:
 pub enum ShowDesign {
-    Hide,
-    ShowPressed,
-    ShowToggled,
+    Hide,        // ShowFractal
+    ShowPressed, // ShowDesignPressed
+    ShowToggled, // ShowDesignToggled
 }
 
 #[derive(PartialEq, Eq, Clone, Copy, Debug)]
