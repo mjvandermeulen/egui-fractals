@@ -1,7 +1,7 @@
 #[expect(unused_imports)]
 use std::{f32::consts::LN_2, time::Duration};
 
-use egui::{NumExt as _, Pos2};
+use egui::{NumExt as _, Pos2, Vec2};
 use serde::{Deserialize, Serialize};
 
 use crate::fractal_app::animation::player_state::{PlayerState, ReverseMode};
@@ -40,7 +40,7 @@ pub struct Animation {
 }
 
 impl Animation {
-    fn loop_scale_reached(&self, animation_progress: Option<AnimationProgress>) -> bool {
+    fn loop_scale_reached(&self, animation_progress: Option<AnimationStepsProgress>) -> bool {
         let Some(p) = animation_progress else {
             return false;
         };
@@ -122,13 +122,13 @@ impl Animation {
     // --- button enabled helpers ---
     pub fn reverse_infinite_is_enabled(
         &self,
-        animation_progress: Option<AnimationProgress>,
+        animation_progress: Option<AnimationStepsProgress>,
     ) -> bool {
         self.player_state != PlayerState::PlayingReverseInfinite
             && (self.reversing_mode() != ReverseMode::Reverse
                 || self.loop_scale_reached(animation_progress))
     }
-    pub fn reverse_is_enabled(&self, animation_progress: Option<AnimationProgress>) -> bool {
+    pub fn reverse_is_enabled(&self, animation_progress: Option<AnimationStepsProgress>) -> bool {
         self.player_state != PlayerState::PlayingReverse
             && (self.reversing_mode() != ReverseMode::ReverseInfinite
                 || self.loop_scale_reached(animation_progress))
@@ -144,15 +144,30 @@ impl Animation {
         !self.is_stopped()
     }
 }
+
+// pub struct PathStep {
+//     ln_scale: f32, // total scale ("time" this step takes)
+//     step_scale: f32,
+//     step_rotation: f32,
+//     step_translation: Vec2,
+
+// }
 #[derive(Debug, PartialEq, Clone, Copy)]
 /// All fields: 1 unit == 1 cycle
-pub struct AnimationProgress {
-    pub elapsed_cycles: f64, // elapsed cycles, including the fractional part of the current cycle. TODO: check with Claude. Claude recommends f64 for this, because it can be large and we want to avoid rounding errors. The fractional part is the phase of the current cycle.
-    pub loop_repetitions: i128, // how many times the loop_cycle has been completed. // could be negative, scaling down.
-    pub elapsed_wrapped: f32, // If loop_cycle reached, this is loop_cycle plus phase. Otherwise it's elapsed_cycles.
+pub struct AnimationStepsProgress {
+    // pub elapsed_cycles: f64, // elapsed cycles, including the fractional part of the current cycle. TODO: check with Claude. Claude recommends f64 for this, because it can be large and we want to avoid rounding errors. The fractional part is the phase of the current cycle.
+    // pub loop_repetitions: i128, // how many times the loop_cycle has been completed. // could be negative, scaling down.
+    // pub elapsed_wrapped: f32, // If loop_cycle reached, this is loop_cycle plus phase. Otherwise it's elapsed_cycles.
+    ln_scale: f64, // SAME AS animation.ln_scale
+    phase: f32,
+    current_step: usize,
+    loop_step: usize, // The step to be repeated. Note: May be >= path length.
+    // NOTE: if repeated_cycles is Some, you can reverse infinite :)
+    repeated_loop_cycles: Option<usize>, // How many complete steps have een repeated. Some(0) when currently in the loop cycle????
+                                         // If current_step > loop step then the repetition has started.
 }
 
-impl AnimationProgress {
+impl AnimationStepsProgress {
     pub fn new_from_cycle_scale(cycle_scale: f64, animation: &Animation) -> Self {
         let elapsed_cycles = animation.ln_scale / cycle_scale.ln();
         let phase: f32 = elapsed_cycles.rem_euclid(1.0) as f32; // NOTE: -4.3.fract = -0.3 which is wrong.

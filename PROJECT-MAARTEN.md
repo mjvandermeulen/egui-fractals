@@ -17,10 +17,14 @@ Then
 PathSteps[] steps.get(n).or_else(|| v.last()) see Claude.
 
 PathSteps {
-steps: Pathsteps,
-elapsed_steps, usize
+
+- steps: Pathsteps,
+- ~elapsed_steps, usize~
+
 phase: f32. // Truly helpfull now.
+
 <!-- needed? -->
+
 repeated_cycles: Option(usize) // How many complete steps have been repeated
 
 }

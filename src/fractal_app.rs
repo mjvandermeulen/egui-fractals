@@ -18,7 +18,7 @@ use std::f32::consts::LN_2;
 
 use animation::{
     animation_helpers::scale, animation_helpers::spiral_similarity_center,
-    animation_structs_and_enums::AnimationProgress, scale_rotate_and_translate_segments,
+    animation_structs_and_enums::AnimationStepsProgress, scale_rotate_and_translate_segments,
 };
 use design_helpers::{
     handle_line_style_change, paint_directed_line_segment, reversible_lines_to_global_line_vectors,
@@ -108,7 +108,7 @@ impl FractalApp {
         ));
     }
     #[expect(clippy::too_many_lines)]
-    fn options_ui(&mut self, ui: &mut Ui, animation_progress: Option<AnimationProgress>) {
+    fn options_ui(&mut self, ui: &mut Ui, animation_progress: Option<AnimationStepsProgress>) {
         egui::reset_button(ui, self, "Full Reset"); // NOTE: will not look disabled, because of self.line_count
         egui::ComboBox::from_label("Select starter Fractal")
             .selected_text(&self.fractals[self.fractal_index].name)
@@ -301,7 +301,7 @@ impl FractalApp {
     fn animation_paint_vectors(
         &mut self,
         design_segments: Vec<PointVectorSegment>, // global design vectors, consumed.
-        animation_progress: Option<AnimationProgress>,
+        animation_progress: Option<AnimationStepsProgress>,
         to_screen: RectTransform,
     ) -> Vec<PointVectorSegment> {
         let Some(progress) = animation_progress else {
@@ -410,7 +410,7 @@ impl FractalApp {
         &mut self,
         painter: &Painter,
         global_design_vectors: &[PointVectorSegment],
-        animation_progress: Option<AnimationProgress>,
+        animation_progress: Option<AnimationStepsProgress>,
     ) {
         let fractal = &self.fractals[self.fractal_index];
         let rect = painter.clip_rect();
@@ -491,7 +491,7 @@ impl eframe::App for FractalApp {
         }
 
         // --- paint (and animate) ---
-        let mut animation_progress: Option<AnimationProgress> = None;
+        let mut animation_progress: Option<AnimationStepsProgress> = None;
         let global_design_vectors =
             reversible_lines_to_global_line_vectors(&fractal.design_lines, to_screen);
         match self.show_design {
@@ -505,12 +505,14 @@ impl eframe::App for FractalApp {
                     if fractal.animation.not_paused_or_stopped() {
                         painter.ctx().request_repaint();
                     }
-                    let generator_index: usize = usize::from(global_design_vectors.len() != 1);
+                    let generator_index: usize = usize::from(global_design_vectors.len() != 1); // TODO too tricky to read
+
+                    //
                     let cycle_scale = scale(
                         global_design_vectors[generator_index],
                         global_design_vectors[0],
                     );
-                    animation_progress = Some(AnimationProgress::new_from_cycle_scale(
+                    animation_progress = Some(AnimationStepsProgress::new_from_cycle_scale(
                         cycle_scale as f64,
                         &fractal.animation,
                     ));

@@ -2,7 +2,7 @@ use std::vec;
 
 use egui::{Color32, Rect, Shape};
 
-use crate::fractal_app::animation::animation_structs_and_enums::AnimationProgress;
+use crate::fractal_app::animation::animation_structs_and_enums::AnimationStepsProgress;
 
 use super::structs_and_enums::{Fractal, PointVectorSegment, SegmentTransformation};
 
@@ -138,7 +138,7 @@ pub fn paint_fractal_lines(
     fractal: &Fractal,
     transformations: &Vec<SegmentTransformation>,
     max_depth: usize,
-    animation_progress: Option<AnimationProgress>,
+    animation_progress: Option<AnimationStepsProgress>,
 ) -> Vec<Shape> {
     let mut shapes = Vec::new();
     let color_offset = match animation_progress {
