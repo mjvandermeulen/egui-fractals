@@ -326,9 +326,11 @@ impl FractalApp {
         // LEFT OFF HERE: move this out of here, and use the same in painting: if it works it works
         let transformations =
             transformations_from_design(&self.fractals[self.fractal_index], &design_segments);
-        let (source_segment, target_segment) = if let Some((parent, child)) =
-            segments_from_path(&design_segments, &transformations, &[0, 1, 0, 1])
-        {
+        let (source_segment, target_segment) = if let Some((parent, child)) = segments_from_path(
+            &design_segments,
+            &transformations,
+            &[0], //&[0, 1, 0, 1]
+        ) {
             (child, design_segments[0]) // Project the child onto the parent segment.
         } else {
             (design_segments[generator_index], design_segments[0])
@@ -499,27 +501,24 @@ impl eframe::App for FractalApp {
                 self.paint_design(&painter, &global_design_vectors);
             }
             ShowDesign::Hide => {
-                let paint_vectors = if fractal.animation.is_stopped() {
-                    global_design_vectors
-                } else {
-                    if fractal.animation.not_paused_or_stopped() {
-                        painter.ctx().request_repaint();
-                    }
-                    let generator_index: usize = usize::from(global_design_vectors.len() != 1);
-                    let cycle_scale = scale(
-                        global_design_vectors[generator_index],
-                        global_design_vectors[0],
-                    );
-                    animation_progress = Some(AnimationProgress::new_from_cycle_scale(
-                        cycle_scale as f64,
-                        &fractal.animation,
-                    ));
-                    self.animation_paint_vectors(
-                        global_design_vectors,
-                        animation_progress,
-                        to_screen,
-                    )
-                };
+                let paint_vectors =
+                    if fractal.animation.is_stopped() || global_design_vectors.len() < 2 {
+                        global_design_vectors
+                    } else {
+                        if fractal.animation.not_paused_or_stopped() {
+                            painter.ctx().request_repaint();
+                        }
+                        let cycle_scale = scale(global_design_vectors[1], global_design_vectors[0]);
+                        animation_progress = Some(AnimationProgress::new_from_cycle_scale(
+                            cycle_scale as f64,
+                            &fractal.animation,
+                        ));
+                        self.animation_paint_vectors(
+                            global_design_vectors,
+                            animation_progress,
+                            to_screen,
+                        )
+                    };
                 self.paint_fractal(&painter, &paint_vectors, animation_progress);
             }
         }
