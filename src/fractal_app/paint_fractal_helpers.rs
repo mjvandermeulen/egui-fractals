@@ -16,16 +16,14 @@ pub fn transformations_from_design(
         .iter()
         // use flatmap, because every iteration yields a vec, since it can create a mirrored transformation as well.
         .flat_map(|line| {
-            let mut transforms: Vec<SegmentTransformation> =
-                vec![SegmentTransformation::from_point_vector_segments(
-                    &initiator, *line, false,
-                )];
-            if fractal.mirror {
-                transforms.push(SegmentTransformation::from_point_vector_segments(
-                    &initiator, *line, true,
-                ));
-            }
-            transforms
+            let mirror_twins: &[bool] = if fractal.mirror {
+                &[false, true]
+            } else {
+                &[false] // nothing mirrored
+            };
+            mirror_twins.iter().map(|&mirrored| {
+                SegmentTransformation::from_point_vector_segments(&initiator, *line, mirrored)
+            })
         })
         .collect()
 }

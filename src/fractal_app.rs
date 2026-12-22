@@ -304,10 +304,6 @@ impl FractalApp {
         transformations: &[SegmentTransformation],
         to_screen: RectTransform,
     ) -> Vec<PointVectorSegment> {
-        let animation = &self.fractals[self.fractal_index].animation;
-        let cycle_scale = scale(segments[1], segments[0]);
-
-        let progress = AnimationProgress::new_from_cycle_scale(cycle_scale as f64, animation);
         let default_generator_index = match segments.len() {
             0 => {
                 log::warn!(
@@ -323,6 +319,10 @@ impl FractalApp {
             }
             _ => 1,
         };
+        let animation = &self.fractals[self.fractal_index].animation;
+
+        let cycle_scale = scale(segments[1], segments[0]);
+        let progress = AnimationProgress::new_from_cycle_scale(cycle_scale as f64, animation);
 
         // projection branches
         //   initialy (for a year) I projected the first generator (source) branch (branch[1]) onto the initiator (target) branch (branch[0])
