@@ -5,7 +5,7 @@ use std::io::BufWriter;
 use egui::Rect;
 use serde::Serialize;
 
-use crate::fractal_app::structs_and_enums::{SegmentTransformation, Fractal, PointVectorSegment};
+use crate::fractal_app::structs_and_enums::{Fractal, PointVectorSegment, SegmentTransformation};
 
 // Save current params to a json file,
 // in preparation for benchmarking.
@@ -13,7 +13,7 @@ pub fn save_bench_prep_parallel_struct_to_json(
     rect: Rect,
     initiator: &PointVectorSegment,
     fractal: &Fractal,
-    transformations: &Vec<SegmentTransformation>,
+    transformations: &[SegmentTransformation],
     max_depth: usize,
 ) -> Result<(), Box<dyn Error>> {
     #[derive(Debug, Serialize)]
@@ -21,7 +21,7 @@ pub fn save_bench_prep_parallel_struct_to_json(
         pub rect: Rect,
         pub initiator: &'a PointVectorSegment,
         pub fractal: &'a Fractal,
-        pub transformations: &'a Vec<SegmentTransformation>,
+        pub transformations: &'a [SegmentTransformation],
         pub max_depth: usize,
     }
 

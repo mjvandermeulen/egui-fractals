@@ -35,7 +35,7 @@ use bench_helpers::save_bench_prep_parallel_struct_to_json;
 use crate::fractal_app::{
     animation::animation_structs_and_enums::{AnimationZoomStyle, Triangle},
     paint_fractal_helpers::{segments_from_path, transformations_from_design},
-    structs_and_enums::{ShowDesign, UiState},
+    structs_and_enums::{SegmentTransformation, ShowDesign, UiState},
     tools::scale_and_rotate_point,
 };
 
@@ -300,22 +300,27 @@ impl FractalApp {
     #[must_use]
     fn animation_paint_vectors(
         &mut self,
-        design_segments: Vec<PointVectorSegment>, // global design vectors, consumed.
-        animation_progress: Option<AnimationProgress>,
+        mut segments: Vec<PointVectorSegment>, // global design vectors, consumed.
+        transformations: &[SegmentTransformation],
         to_screen: RectTransform,
     ) -> Vec<PointVectorSegment> {
-        let Some(progress) = animation_progress else {
-            return design_segments;
-        };
-        // return owned vector, because we consumed the input vector.
-        let generator_index = match design_segments.len() {
+        let animation = &self.fractals[self.fractal_index].animation;
+        let cycle_scale = scale(segments[1], segments[0]);
+
+        let progress = AnimationProgress::new_from_cycle_scale(cycle_scale as f64, animation);
+        let default_generator_index = match segments.len() {
             0 => {
                 log::warn!(
-                    "The global design vectors Vec is empty. The initiator branch (index 0) should always be there."
+                    "The global design vectors Vec is empty. The initiator segment (index 0) should always be there."
                 );
-                return design_segments;
+                return segments;
             }
-            1 => 0,
+            1 => {
+                log::warn!(
+                    "Animation is trying to start, but there are no generator segments. This should never happen."
+                );
+                return segments;
+            }
             _ => 1,
         };
 
@@ -323,21 +328,17 @@ impl FractalApp {
         //   initialy (for a year) I projected the first generator (source) branch (branch[1]) onto the initiator (target) branch (branch[0])
 
         // START HACKING HERE ------------------------------------------------------------------------------------------------------------------
-        // LEFT OFF HERE: move this out of here, and use the same in painting: if it works it works
-        let transformations =
-            transformations_from_design(&self.fractals[self.fractal_index], &design_segments);
-        let (source_segment, target_segment) = if let Some((parent, child)) = segments_from_path(
-            &design_segments,
-            &transformations,
-            &[0], //&[0, 1, 0, 1]
+        // let transformations =
+        //     transformations_from_design(&self.fractals[self.fractal_index], &segments);
+        let (source_segment, target_segment) = if let Some((_parent, child)) = segments_from_path(
+            &segments,
+            transformations,
+            &[0, 0, 1], //&[0, 1, 0, 1]
         ) {
-            (child, design_segments[0]) // Project the child onto the parent segment.
+            (child, segments[0]) // Project the child onto the parent segment.
         } else {
-            (design_segments[generator_index], design_segments[0])
+            (segments[default_generator_index], segments[0])
         };
-        // LEFT OFF HERE
-        // // NEW: Animation so far has been projected onto the initiator (base) branch.
-        // //   Now we need to be able to select any branch as the target branch and any branch as the source branch
         // END HACKING
 
         let animation = &mut self.fractals[self.fractal_index].animation;
@@ -362,7 +363,7 @@ impl FractalApp {
         let rotation = Rot2::from_angle(rotation_angle);
         // HACKING HERE ------------------------------------------------------------------------------------------------------------------
         // HACKING HERE ------------------------------------------------------------------------------------------------------------------
-        // LEFT OFF HERE: REFACTOR TO fn
+        // TODO: Refactor to fn
         let custom_center_translation =
             if let AnimationZoomStyle::CustomZoomCenter(Some(custom_zoom_center)) =
                 animation.animation_zoom_style
@@ -382,13 +383,14 @@ impl FractalApp {
         // HACKING HERE ------------------------------------------------------------------------------------------------------------------
         // HACKING HERE ------------------------------------------------------------------------------------------------------------------
 
-        scale_rotate_and_translate_segments(
-            &design_segments,
+        segments = scale_rotate_and_translate_segments(
+            &segments,
             center,
             rotation,
             scale,
             custom_center_translation,
-        )
+        );
+        segments
     }
 
     fn paint_design(&self, painter: &Painter, design_vectors: &[PointVectorSegment]) {
@@ -413,17 +415,16 @@ impl FractalApp {
         painter: &Painter,
         global_design_vectors: &[PointVectorSegment],
         animation_progress: Option<AnimationProgress>,
+        transformations: &[SegmentTransformation],
     ) {
         let fractal = &self.fractals[self.fractal_index];
         let rect = painter.clip_rect();
-
-        let transformations = transformations_from_design(fractal, global_design_vectors);
 
         let shapes = paint_fractal_lines(
             rect,
             global_design_vectors[0],
             fractal,
-            &transformations,
+            transformations,
             fractal.depth,
             animation_progress,
         );
@@ -437,7 +438,7 @@ impl FractalApp {
         }) = self.spiral_similarity_trangle
         {
             painter.line_segment([center, point], Stroke::new(2.0, Color32::GREEN));
-            // painter.line_segment([center, point_image], Stroke::new(2.0, Color32::RED));
+            painter.line_segment([center, point_image], Stroke::new(2.0, Color32::RED));
         }
     }
 }
@@ -501,25 +502,28 @@ impl eframe::App for FractalApp {
                 self.paint_design(&painter, &global_design_vectors);
             }
             ShowDesign::Hide => {
-                let paint_vectors =
-                    if fractal.animation.is_stopped() || global_design_vectors.len() < 2 {
-                        global_design_vectors
-                    } else {
-                        if fractal.animation.not_paused_or_stopped() {
-                            painter.ctx().request_repaint();
-                        }
-                        let cycle_scale = scale(global_design_vectors[1], global_design_vectors[0]);
-                        animation_progress = Some(AnimationProgress::new_from_cycle_scale(
-                            cycle_scale as f64,
-                            &fractal.animation,
-                        ));
-                        self.animation_paint_vectors(
-                            global_design_vectors,
-                            animation_progress,
-                            to_screen,
-                        )
-                    };
-                self.paint_fractal(&painter, &paint_vectors, animation_progress);
+                let transformations = transformations_from_design(fractal, &global_design_vectors);
+                let paint_vectors = if fractal.animation.is_stopped()
+                    || global_design_vectors.len() < 2
+                {
+                    global_design_vectors
+                } else {
+                    if fractal.animation.not_paused_or_stopped() {
+                        painter.ctx().request_repaint();
+                    }
+                    let cycle_scale = scale(global_design_vectors[1], global_design_vectors[0]);
+                    animation_progress = Some(AnimationProgress::new_from_cycle_scale(
+                        cycle_scale as f64,
+                        &fractal.animation,
+                    ));
+                    self.animation_paint_vectors(global_design_vectors, &transformations, to_screen)
+                };
+                self.paint_fractal(
+                    &painter,
+                    &paint_vectors,
+                    animation_progress,
+                    &transformations,
+                );
             }
         }
 

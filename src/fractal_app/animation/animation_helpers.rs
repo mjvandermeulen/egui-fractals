@@ -2,6 +2,7 @@ use egui::Pos2;
 
 use crate::fractal_app::structs_and_enums::PointVectorSegment;
 
+// TODO: simple: remove and just do the math where called.
 pub fn scale(reference: PointVectorSegment, target: PointVectorSegment) -> f32 {
     target.delta.length() / reference.delta.length()
 }
@@ -81,7 +82,7 @@ pub fn spiral_similarity_center(
 // ///
 // pub fn branch_by_path(
 //     trunk: &Branch,
-//     transformations: &Vec<BranchTransformation>,
+//     transformations: &[BranchTransformation>,
 //     p: Vec<usize>,
 // ) -> Branch {
 //     for node in p {

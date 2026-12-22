@@ -6,27 +6,26 @@ use crate::fractal_app::animation::animation_structs_and_enums::AnimationProgres
 
 use super::structs_and_enums::{Fractal, PointVectorSegment, SegmentTransformation};
 
-// TODO!!!! this should only be called once.
-// move to general helpers.rs  TODO!!!
+/// takes the global design segments
 pub fn transformations_from_design(
     fractal: &Fractal,
-    design_segments: &[PointVectorSegment],
+    design_segments: &[PointVectorSegment], // global
 ) -> Vec<SegmentTransformation> {
     let initiator = design_segments[0];
     design_segments[1..]
         .iter()
         // use flatmap, because every iteration yields a vec, since it can create a mirrored transformation as well.
         .flat_map(|line| {
-            let mut line_transforms: Vec<SegmentTransformation> =
+            let mut transforms: Vec<SegmentTransformation> =
                 vec![SegmentTransformation::from_point_vector_segments(
                     &initiator, *line, false,
                 )];
             if fractal.mirror {
-                line_transforms.push(SegmentTransformation::from_point_vector_segments(
+                transforms.push(SegmentTransformation::from_point_vector_segments(
                     &initiator, *line, true,
                 ));
             }
-            line_transforms
+            transforms
         })
         .collect()
 }
@@ -136,7 +135,7 @@ pub fn paint_fractal_lines(
     rect: Rect,
     trunk: PointVectorSegment,
     fractal: &Fractal,
-    transformations: &Vec<SegmentTransformation>,
+    transformations: &[SegmentTransformation],
     max_depth: usize,
     animation_progress: Option<AnimationProgress>,
 ) -> Vec<Shape> {
@@ -165,7 +164,7 @@ pub fn paint_fractal_lines(
             && !fractal.replace_line
         {
             let p = animation_progress.phase();
-            // TODO: make the line grow, instead of fade in :)
+            // TODO: make the line grow in length, instead of fade in :)
             color = color.gamma_multiply(p * p); // TODO play with this. Maybe just p * p or just p or p.powf(1.5)?
         }
         let mut paint_line = paint_line_generator(&mut shapes, rect, fractal, color, d, max_depth);
