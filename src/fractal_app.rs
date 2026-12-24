@@ -319,27 +319,6 @@ impl FractalApp {
             }
             _ => 1,
         };
-        let animation = &self.fractals[self.fractal_index].animation;
-
-        let cycle_scale = scale(segments[1], segments[0]);
-        let progress = AnimationProgress::new_from_cycle_scale(cycle_scale as f64, animation);
-
-        // projection branches
-        //   initialy (for a year) I projected the first generator (source) branch (branch[1]) onto the initiator (target) branch (branch[0])
-
-        // START HACKING HERE ------------------------------------------------------------------------------------------------------------------
-        // let transformations =
-        //     transformations_from_design(&self.fractals[self.fractal_index], &segments);
-        let (source_segment, target_segment) = if let Some((_parent, child)) = segments_from_path(
-            &segments,
-            transformations,
-            &[0, 0, 1], //&[0, 1, 0, 1]
-        ) {
-            (child, segments[0]) // Project the child onto the parent segment.
-        } else {
-            (segments[default_generator_index], segments[0])
-        };
-        // END HACKING
 
         let animation = &mut self.fractals[self.fractal_index].animation;
         let center = spiral_similarity_center(&source_segment, &target_segment)
@@ -350,6 +329,45 @@ impl FractalApp {
             source_segment.start,
             target_segment.start,
         ));
+        let mut step: usize = 0;
+        let mut ln_scale_accumulated: f32 = 0.0;
+        // HACK:
+        let path = [1, 0, 0, 1];
+        // take full steps through the path
+        // What if ln_scale is negative?????
+        let mut reached_animation_scale = false;
+        while !reached_animation_scale {
+            if let Some((parent, child)) =
+                segments_from_path(&segments, transformations, &path, step)
+            {
+                let path_step_ln_scale = scale(child, parent).ln(); // Zoom the child on top of the parent
+                let step_ln_scale =
+                    if (ln_scale_accumulated + path_step_ln_scale) as f64 >= animation.ln_scale {
+                        1.0
+                    } else {
+                        reached_animation_scale = true;
+                        (animation.ln_scale - ln_scale_accumulated as f64) as f32
+                    };
+                // find the rotation center
+
+                // BIG NOPE HERE: This assumes the center (0,0)
+                // reverse transform all the segments:
+                //   use transformations[path[step]] HOW TO REVERSE?
+            } else {
+                return segments;
+            }
+
+            step += 1;
+        }
+        // finish the final phase? or combine with above quickly?
+
+        let center =
+            spiral_similarity_center(
+        let point = source_segment.start; // pre image: P of the spiral similarity
+        let point_imagele)
+                .unwrap_or(Pos2::new(0.0, 0.0)); // NOTE: This is actually OK: None means: identity tranformation: So pick your center at will.
+        // To VISUALIZE:
+        self.spiral_similarity_trangle = Some(Triangle::new(center, point, point_image));
 
         let cycle_angle = target_segment.delta.angle() - source_segment.delta.angle();
         let cycle_scale = target_segment.delta.length() / source_segment.delta.length();
