@@ -342,17 +342,17 @@ impl FractalApp {
         // END HACKING
 
         let animation = &mut self.fractals[self.fractal_index].animation;
-        let cycle_angle = target_segment.delta.angle() - source_segment.delta.angle();
-        let cycle_scale = target_segment.delta.length() / source_segment.delta.length();
-
-        let point = source_segment.start; // pre image: P of the spiral similarity
-        let point_image = target_segment.start; // image: P' of the spiral similarity
-        let center = spiral_similarity_center(point, point_image, cycle_angle, cycle_scale)
+        let center = spiral_similarity_center(&source_segment, &target_segment)
             .unwrap_or(Pos2::new(0.0, 0.0)); // NOTE: This is actually OK: None means: identity tranformation: So pick your center at will.
         // To VISUALIZE:
-        // Currently unused! Not even in commented out code.
-        self.spiral_similarity_trangle = Some(Triangle::new(center, point, point_image));
+        self.spiral_similarity_trangle = Some(Triangle::new(
+            center,
+            source_segment.start,
+            target_segment.start,
+        ));
 
+        let cycle_angle = target_segment.delta.angle() - source_segment.delta.angle();
+        let cycle_scale = target_segment.delta.length() / source_segment.delta.length();
         let scale = cycle_scale.powf(progress.elapsed_wrapped);
         let rotation_angle = match animation.animation_zoom_style {
             AnimationZoomStyle::CustomZoomCenter(_) | AnimationZoomStyle::Zoom => {

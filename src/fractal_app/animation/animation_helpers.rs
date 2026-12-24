@@ -1,4 +1,4 @@
-use egui::Pos2;
+use egui::{Pos2, Vec2, vec2};
 
 use crate::fractal_app::structs_and_enums::PointVectorSegment;
 
@@ -7,67 +7,46 @@ pub fn scale(reference: PointVectorSegment, target: PointVectorSegment) -> f32 {
     target.delta.length() / reference.delta.length()
 }
 
-/// Finds the center `a` of the spiral similarity (rotation combined with
-/// uniform scaling) that maps point `b` onto point `c`.
+/// Returns the center `A` of the spiral similarity that maps `source`
+/// onto `image` (start to start, end to end).
 ///
-/// Treating points as complex numbers, this solves
-/// `c - a = m * (b - a)` for `a`, where `m = ratio_ac_ab * e^(i * angle_rad)`.
-/// Equivalently, `a` is the unique point such that:
+/// With points and vectors read as complex numbers, where `u`, `v` are
+/// the deltas and `B`, `C` the starts of `source`, `image`:
 ///
-/// - the signed angle at `a` from segment `ab` to segment `ac` is `angle_rad`, and
-/// - `|ac| / |ab| == ratio_ac_ab`.
+/// `A = (u·C - v·B) / (u - v)`
 ///
-/// So turning from `b` to `c` means rotating about `a` by `angle_rad` while
-/// scaling the distance from `a` by `ratio_ac_ab`.
+/// # Swapping the arguments
 ///
-/// Positive angles are counterclockwise in a y-up coordinate system. In
-/// egui's y-down screen space they appear clockwise.
+/// `source` and `image` can be swapped freely. Swapping exchanges
+/// `u` with `v` and `B` with `C`, which flips the sign of both the
+/// numerator and the denominator, leaving `A` unchanged. Geometrically,
+/// the swapped call describes the inverse map, which has the same fixed
+/// point.
 ///
-/// # Arguments
-///
-/// * `b` - Start point, which the transformation moves onto `c`.
-/// * `c` - End point.
-/// * `angle_rad` - Signed rotation angle in radians, from `ab` to `ac`.
-/// * `ratio_ac_ab` - Distance ratio `|ac| / |ab|`, i.e. the scale factor.
+/// The `None` check is symmetric too.
 ///
 /// # Returns
 ///
-/// `None` when `m` is (nearly) 1, meaning angle ≈ 0 and ratio ≈ 1. The
-/// transformation is then a pure translation or the identity, and no
-/// finite center exists. Otherwise `Some(a)`.
-#[expect(clippy::similar_names)]
+/// `None` if `u ≈ v` (a pure translation or the identity, so there is no
+/// unique center), including when both segments have zero length.
+///
+/// If only one segment has zero length, the center is its start point
+/// (up to rounding).
 pub fn spiral_similarity_center(
-    b: Pos2,
-    c: Pos2,
-    angle_rad: f32,
-    ratio_ac_ab: f32,
+    source: &PointVectorSegment,
+    image: &PointVectorSegment,
 ) -> Option<Pos2> {
-    // 1. Compute the complex multiplier m = r * e^(i * alpha)
-    let (sin_a, cos_a) = angle_rad.sin_cos();
-    let m_re = ratio_ac_ab * cos_a;
-    let m_im = ratio_ac_ab * sin_a;
+    let mul = |a: Vec2, b: Vec2| vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
 
-    // 2. Compute the denominator (m - 1)
-    let den_re = m_re - 1.0;
-    let den_im = m_im;
-
-    let den_mag_sq = den_re * den_re + den_im * den_im;
-    if den_mag_sq < 1e-6 {
-        return None; // Handles collinear/undefined cases where m ≈ 1
+    let (u, v) = (source.delta, image.delta);
+    let den = u - v;
+    if den.length_sq() <= 1e-6 * u.length_sq().max(v.length_sq()) {
+        return None;
     }
 
-    // 3. Compute the numerator (m * B - C)
-    let mb_re = m_re * b.x - m_im * b.y;
-    let mb_im = m_re * b.y + m_im * b.x;
-
-    let num_re = mb_re - c.x;
-    let num_im = mb_im - c.y;
-
-    // 4. Complex division: Num / Den
-    let a_x = (num_re * den_re + num_im * den_im) / den_mag_sq;
-    let a_y = (num_im * den_re - num_re * den_im) / den_mag_sq;
-
-    Some(Pos2::new(a_x, a_y))
+    let num = mul(u, image.start.to_vec2()) - mul(v, source.start.to_vec2());
+    let a = mul(num, vec2(den.x, -den.y)) / den.length_sq();
+    Some(a.to_pos2())
 }
 
 // /// returns the [`Branch`] that matches the given path through transformations
