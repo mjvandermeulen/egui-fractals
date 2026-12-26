@@ -154,10 +154,13 @@ pub struct AnimationProgress {
 
 impl AnimationProgress {
     pub fn new_from_cycle_scale(cycle_scale: f64, animation: &Animation) -> Self {
-        let elapsed_cycles = animation.ln_scale / cycle_scale.ln();
+        let elapsed_cycles = animation.ln_scale / cycle_scale.ln(); // .abs(); see negative note below. This works, but flips to zooming OUT when generator is larger.
         let phase: f32 = elapsed_cycles.rem_euclid(1.0) as f32; // NOTE: -4.3.fract = -0.3 which is wrong.
         let loop_cycle = animation.loop_cycle as f64;
 
+        // TODO!!: If the generator is bigger than the initiator, the cycle_scale is smaller than 1,
+        //   so the cycle_scale.ln() is negative!
+        //   This messes with the inequality comparison here and in `loop_started`
         let loop_scale_reached = elapsed_cycles >= loop_cycle;
 
         if !loop_scale_reached && animation.reversing_mode() == ReverseMode::Reverse {
