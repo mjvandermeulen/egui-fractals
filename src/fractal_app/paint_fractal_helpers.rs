@@ -49,23 +49,15 @@ pub fn segments_from_path(
     design_segments: &[PointVectorSegment],
     transformations: &[SegmentTransformation],
     path: &[usize],
+    step: usize,
 ) -> Option<(PointVectorSegment, PointVectorSegment)> {
     if design_segments.len() < 2 {
         return None;
     }
-    // // start at the initiator; both are overwritten on the first step
-    // let mut parent_segment = design_segments[0];
-    // let mut child_segment = design_segments[0];
-    // for &t in path {
-    //     parent_segment = child_segment;
-    //     child_segment = parent_segment.transform(transformations.get(t).copied()?);
-    // }
-    // Some((parent_segment, child_segment))
     let initiator = design_segments[0];
     path.iter()
-        // Claude: try_fold is the ?-friendly version of fold.
-        // Maarten: The closure will yield `None` if .get(t).copied() yields None
-        // Maarten: Folding makes sense here, since we're folding a slice into a tuple.
+        .cycle()
+        .take(step + 1)
         .try_fold((initiator, initiator), |(_, child), &t| {
             // NOTE the `?`
             let next = child.transform(transformations.get(t).copied()?);

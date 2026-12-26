@@ -335,7 +335,8 @@ impl FractalApp {
         let (source_segment, target_segment) = if let Some((_parent, child)) = segments_from_path(
             &segments,
             transformations,
-            &[0, 0, 1], //&[0, 1, 0, 1]
+            &[0, 0, 1], //&[0, 1, 0, 1],
+            3,
         ) {
             (child, segments[0]) // Project the child onto the parent segment.
         } else {
