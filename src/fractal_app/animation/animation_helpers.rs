@@ -1,6 +1,14 @@
-use egui::{Pos2, Vec2, vec2};
+use egui::{
+    Pos2, Vec2,
+    emath::{RectTransform, Rot2},
+    vec2,
+};
 
-use crate::fractal_app::structs_and_enums::PointVectorSegment;
+use crate::fractal_app::{
+    animation::animation_structs_and_enums::{Animation, AnimationProgress, AnimationZoomStyle},
+    structs_and_enums::PointVectorSegment,
+    tools::scale_and_rotate_point,
+};
 
 // TODO: simple: remove and just do the math where called.
 pub fn scale(reference: PointVectorSegment, target: PointVectorSegment) -> f32 {
@@ -80,3 +88,24 @@ pub fn spiral_similarity_center(
 //     }
 //     Branch::from_point_vector_segment(point_vector_segment)
 // }
+
+pub fn custom_center_translation(
+    animation: &Animation,
+    center: Pos2,
+    cycle_scale: f32,
+    progress: AnimationProgress,
+    to_screen: RectTransform,
+) -> Option<Vec2> {
+    if let AnimationZoomStyle::CustomZoomCenter(Some(custom_zoom_center)) =
+        animation.animation_zoom_style
+    {
+        let true_scale = cycle_scale.powf(progress.elapsed_cycles as f32);
+        let true_rotation = Rot2::from_angle(0.0);
+        let global_custom_center = to_screen * custom_zoom_center;
+        let new_global_custom_c =
+            scale_and_rotate_point(global_custom_center, center, true_scale, true_rotation);
+        Some(global_custom_center - new_global_custom_c) // translates the new onto the old custom zoom center
+    } else {
+        None
+    }
+}

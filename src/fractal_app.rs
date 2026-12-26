@@ -33,10 +33,12 @@ use ui::{handle_keyboard_input, handle_mouse_input};
 use bench_helpers::save_bench_prep_parallel_struct_to_json;
 
 use crate::fractal_app::{
-    animation::animation_structs_and_enums::{AnimationZoomStyle, Triangle},
+    animation::{
+        animation_helpers::custom_center_translation,
+        animation_structs_and_enums::{AnimationZoomStyle, Triangle},
+    },
     paint_fractal_helpers::{segments_from_path, transformations_from_design},
     structs_and_enums::{SegmentTransformation, ShowDesign, UiState},
-    tools::scale_and_rotate_point,
 };
 
 // TODO: find the error that pops op when the vec gets too large.
@@ -361,34 +363,15 @@ impl FractalApp {
             AnimationZoomStyle::ChildToParent => progress.elapsed_wrapped * cycle_angle,
         };
         let rotation = Rot2::from_angle(rotation_angle);
-        // HACKING HERE ------------------------------------------------------------------------------------------------------------------
-        // HACKING HERE ------------------------------------------------------------------------------------------------------------------
-        // TODO: Refactor to fn
-        let custom_center_translation =
-            if let AnimationZoomStyle::CustomZoomCenter(Some(custom_zoom_center)) =
-                animation.animation_zoom_style
-            {
-                let true_scale = cycle_scale.powf(progress.elapsed_cycles as f32);
-                let true_rotation = Rot2::from_angle(0.0);
-                let global_custom_center = to_screen * custom_zoom_center;
-                let new_global_custom_c =
-                    scale_and_rotate_point(global_custom_center, center, true_scale, true_rotation);
-                Some(global_custom_center - new_global_custom_c) // translates the new onto the old custom zoom center
-            } else {
-                None
-            };
-
-        // let custom_center_translation = None;
-
-        // HACKING HERE ------------------------------------------------------------------------------------------------------------------
-        // HACKING HERE ------------------------------------------------------------------------------------------------------------------
+        let custom_translation =
+            custom_center_translation(animation, center, cycle_scale, progress, to_screen);
 
         segments = scale_rotate_and_translate_segments(
             &segments,
             center,
             rotation,
             scale,
-            custom_center_translation,
+            custom_translation,
         );
         segments
     }
