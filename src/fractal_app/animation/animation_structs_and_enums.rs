@@ -33,8 +33,8 @@ pub enum AnimationZoomStyle {
 pub struct Animation {
     // IDEA: usize: zoom focus branch.
     pub ln_scale: f64, // the state; negative = zoomed out past the start // TODO ask Claude about the f64
-    pub ln_scale_per_second: f32, // private, use the setter
-    pub loop_cycle: usize, // the cycle that can be looped to give illusion of infinite animation.
+    pub ln_scale_per_second: f32, // private, use the setter (TODO: private???)
+    pub ln_loop_scale: f32, // start looping (wrapping) after zooming to this scale
     pub animation_zoom_style: AnimationZoomStyle,
     pub player_state: PlayerState,
 }
@@ -44,7 +44,7 @@ impl Animation {
         let Some(p) = animation_progress else {
             return false;
         };
-        p.elapsed_cycles >= self.loop_cycle as f64
+        p.elapsed_cycles >= self.ln_loop_scale as f64
     }
 
     /// Call once per frame with `ctx.input(|i| i.stable_dt)`.
@@ -154,9 +154,11 @@ pub struct AnimationProgress {
 
 impl AnimationProgress {
     pub fn new_from_cycle_scale(cycle_scale: f64, animation: &Animation) -> Self {
-        let elapsed_cycles = animation.ln_scale / cycle_scale.ln(); // .abs(); see negative note below. This works, but flips to zooming OUT when generator is larger.
+        let ln_cycle_scale = cycle_scale.ln();
+        let loop_cycle = (animation.ln_loop_scale as f64 / ln_cycle_scale).floor();
+
+        let elapsed_cycles = animation.ln_scale / ln_cycle_scale; // HACK tried: .abs(); see negative note below. This works, but flips to zooming OUT when generator is larger.
         let phase: f32 = elapsed_cycles.rem_euclid(1.0) as f32; // NOTE: -4.3.fract = -0.3 which is wrong.
-        let loop_cycle = animation.loop_cycle as f64;
 
         // TODO!!: If the generator is bigger than the initiator, the cycle_scale is smaller than 1,
         //   so the cycle_scale.ln() is negative!

@@ -250,12 +250,16 @@ impl FractalApp {
         {
             fractal.animation.ln_scale_per_second = zpm * LN_2 / 60.0;
         }
-
-        // TODO!!!! see project.md: change this to "repeat when showing" (Tool tip: percentage of length showing when repetition can start):
-        ui.add(
-            Slider::new(&mut fractal.animation.loop_cycle, 0..=10)
-                .text("cycle that can be repeated"),
-        );
+        let mut loop_scale = fractal.animation.ln_loop_scale.exp();
+        if ui
+            .add(
+                Slider::new(&mut loop_scale, 1.1..=4.0)
+                    .text("scaling needed before looping starts"),
+            )
+            .changed()
+        {
+            fractal.animation.ln_loop_scale = loop_scale.ln();
+        }
 
         let style = &mut fractal.animation.animation_zoom_style;
         let is_custom = matches!(style, AnimationZoomStyle::CustomZoomCenter(_));

@@ -40,7 +40,7 @@ pub fn fractals() -> Vec<Fractal> {
             animation: Animation {
                 ln_scale: 0.0,
                 ln_scale_per_second: LN_2 / 2.0,
-                loop_cycle: 3,
+                ln_loop_scale: 1.1,
                 player_state: PlayerState::Paused(ReverseMode::Reverse),
                 animation_zoom_style: AnimationZoomStyle::Zoom,
             },
@@ -73,7 +73,7 @@ pub fn fractals() -> Vec<Fractal> {
             animation: Animation {
                 ln_scale: 0.0,
                 ln_scale_per_second: LN_2 / 2.0,
-                loop_cycle: 3,
+                ln_loop_scale: 1.5,
                 player_state: PlayerState::Paused(ReverseMode::Reverse),
                 animation_zoom_style: AnimationZoomStyle::Zoom,
             },
