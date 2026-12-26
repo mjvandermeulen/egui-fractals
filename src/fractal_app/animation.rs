@@ -2,13 +2,13 @@ use egui::{Pos2, Vec2, emath::Rot2};
 
 use super::structs_and_enums::PointVectorSegment;
 
-// TODO check if these need to be pub
-/// The rotation here is a pure non-scaling rotation.
-/// This is easier to read and performance is not an issue here.
 pub mod animation_helpers;
 pub mod animation_structs_and_enums;
 pub mod player_state;
 
+// TODO check if these need to be pub
+/// The rotation here is a pure non-scaling rotation.
+/// This is easier to read and performance is not an issue here.
 #[must_use]
 pub fn scale_rotate_and_translate_segments(
     segments: &[PointVectorSegment],

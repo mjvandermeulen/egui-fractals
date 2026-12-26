@@ -321,14 +321,12 @@ impl FractalApp {
         };
 
         let animation = &mut self.fractals[self.fractal_index].animation;
-        let center = spiral_similarity_center(&source_segment, &target_segment)
-            .unwrap_or(Pos2::new(0.0, 0.0)); // NOTE: This is actually OK: None means: identity tranformation: So pick your center at will.
-        // To VISUALIZE:
-        self.spiral_similarity_trangle = Some(Triangle::new(
-            center,
-            source_segment.start,
-            target_segment.start,
-        ));
+        // // To VISUALIZE:
+        // self.spiral_similarity_trangle = Some(Triangle::new(
+        //     center,
+        //     source_segment.start,
+        //     target_segment.start,
+        // ));
         let mut step: usize = 0;
         let mut ln_scale_accumulated: f32 = 0.0;
         // HACK:
@@ -349,10 +347,14 @@ impl FractalApp {
                         (animation.ln_scale - ln_scale_accumulated as f64) as f32
                     };
                 // find the rotation center
+                if let Some(center) = spiral_similarity_center(&child, &parent) {
+                    
+                    // find the scaled_rotation (Rot2). from child to parent
+                    // apply rotation
+                } else {
+                    return segments
+                }
 
-                // BIG NOPE HERE: This assumes the center (0,0)
-                // reverse transform all the segments:
-                //   use transformations[path[step]] HOW TO REVERSE?
             } else {
                 return segments;
             }
@@ -361,13 +363,9 @@ impl FractalApp {
         }
         // finish the final phase? or combine with above quickly?
 
-        let center =
-            spiral_similarity_center(
         let point = source_segment.start; // pre image: P of the spiral similarity
         let point_imagele)
                 .unwrap_or(Pos2::new(0.0, 0.0)); // NOTE: This is actually OK: None means: identity tranformation: So pick your center at will.
-        // To VISUALIZE:
-        self.spiral_similarity_trangle = Some(Triangle::new(center, point, point_image));
 
         let cycle_angle = target_segment.delta.angle() - source_segment.delta.angle();
         let cycle_scale = target_segment.delta.length() / source_segment.delta.length();
