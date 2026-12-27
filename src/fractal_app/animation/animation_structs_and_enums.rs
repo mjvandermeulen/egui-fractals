@@ -32,6 +32,7 @@ pub enum AnimationZoomStyle {
 #[derive(PartialEq, Clone, Debug, Serialize, Deserialize)]
 pub struct Animation {
     // IDEA: usize: zoom focus branch.
+    //   NOPE: Path: &[usize]
     pub ln_scale: f64, // the state; negative = zoomed out past the start // TODO ask Claude about the f64
     pub ln_scale_per_second: f32, // private, use the setter (TODO: private???)
     pub ln_loop_scale: f32, // start looping (wrapping) after zooming to this scale

@@ -127,7 +127,7 @@ pub fn paint_fractal_lines(
     fractal: &Fractal,
     transformations: &[SegmentTransformation],
     max_depth: usize,
-    animation_progress: Option<AnimationProgress>,
+    animation_progress: &Option<AnimationProgress>,
 ) -> Vec<Shape> {
     let mut shapes = Vec::new();
     let color_offset = match animation_progress {

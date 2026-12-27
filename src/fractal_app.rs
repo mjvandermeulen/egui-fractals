@@ -67,6 +67,8 @@ pub struct FractalApp {
 
     // ANIMATION (temp values)
     #[serde(skip)]
+    animation_progress: Option<AnimationProgress>,
+    #[serde(skip)]
     spiral_similarity_trangle: Option<Triangle>, // for animation. HACK TEMP
 
     // BENCHING
@@ -84,6 +86,7 @@ impl Default for FractalApp {
             show: Show::Fractal,
             fine_tune: 1.0,
             hovered_line: None,
+            animation_progress: None,
             spiral_similarity_trangle: None,
             bench_prep: false,
             ui_state: UiState::Idle,
@@ -116,7 +119,7 @@ impl FractalApp {
         ui.checkbox(&mut self.spiral_sim, "Paint Spiral Similarity Triangle");
     }
     #[expect(clippy::too_many_lines)]
-    fn options_ui(&mut self, ui: &mut Ui, animation_progress: Option<AnimationProgress>) {
+    fn options_ui(&mut self, ui: &mut Ui) {
         egui::reset_button(ui, self, "Full Reset"); // NOTE: will not look disabled, because of self.line_count
         egui::ComboBox::from_label("Select starter Fractal")
             .selected_text(&self.fractals[self.fractal_index].name)
@@ -196,7 +199,7 @@ impl FractalApp {
                 .add_enabled(
                     fractal
                         .animation
-                        .reverse_infinite_is_enabled(animation_progress),
+                        .reverse_infinite_is_enabled(self.animation_progress),
                     Button::new(RichText::new("◀∞").size(18.0)),
                 )
                 .on_hover_text("Zoom out forever (reverse past the start)")
@@ -206,7 +209,9 @@ impl FractalApp {
             }
             if ui
                 .add_enabled(
-                    fractal.animation.reverse_is_enabled(animation_progress),
+                    fractal
+                        .animation
+                        .reverse_is_enabled(self.animation_progress),
                     Button::new(RichText::new("◀").size(18.0)),
                 )
                 .on_hover_text("Play in reverse (stops at the start)")
@@ -312,10 +317,13 @@ impl FractalApp {
     #[must_use]
     fn animation_paint_vectors(
         &mut self,
-        mut segments: Vec<PointVectorSegment>, // global design vectors, consumed.
+        segments: Vec<PointVectorSegment>, // global design vectors, consumed.
         transformations: &[SegmentTransformation],
         to_screen: RectTransform,
     ) -> Vec<PointVectorSegment> {
+        let Some(progress) = self.animation_progress else {
+            return segments;
+        };
         let default_generator_index = match segments.len() {
             0 => {
                 log::warn!(
@@ -331,11 +339,6 @@ impl FractalApp {
             }
             _ => 1,
         };
-        let animation = &self.fractals[self.fractal_index].animation;
-
-        let cycle_scale = scale(segments[1], segments[0]);
-        let progress = AnimationProgress::new_from_cycle_scale(cycle_scale as f64, animation);
-
         // projection branches
         //   initialy (for a year) I projected the first generator (source) branch (branch[1]) onto the initiator (target) branch (branch[0])
 
@@ -377,14 +380,7 @@ impl FractalApp {
         let custom_translation =
             custom_center_translation(animation, center, cycle_scale, progress, to_screen);
 
-        segments = scale_rotate_and_translate_segments(
-            &segments,
-            center,
-            rotation,
-            scale,
-            custom_translation,
-        );
-        segments
+        scale_rotate_and_translate_segments(segments, center, rotation, scale, custom_translation)
     }
 
     fn paint_design(&self, painter: &Painter, design_vectors: &[PointVectorSegment]) {
@@ -408,7 +404,6 @@ impl FractalApp {
         &mut self,
         painter: &Painter,
         global_design_vectors: &[PointVectorSegment],
-        animation_progress: Option<AnimationProgress>,
         transformations: &[SegmentTransformation],
     ) {
         let fractal = &self.fractals[self.fractal_index];
@@ -420,7 +415,7 @@ impl FractalApp {
             fractal,
             transformations,
             fractal.depth,
-            animation_progress,
+            &self.animation_progress,
         );
 
         self.latest_painted_line_count = shapes.len();
@@ -484,14 +479,7 @@ impl eframe::App for FractalApp {
             ui.painter().circle_filled(center, 5.0, egui::Color32::RED);
         }
 
-        // --- paint (and animate) ---
-
-        // LEFT OFF HERE: add progress to animation
-
-        // set to None right here
-        // update
-
-        let mut animation_progress: Option<AnimationProgress> = None;
+        // --- paint (and animate) --
         let global_design_vectors =
             reversible_lines_to_global_line_vectors(&fractal.design_lines, to_screen);
         match self.show {
@@ -503,24 +491,20 @@ impl eframe::App for FractalApp {
                 let paint_vectors = if fractal.animation.is_stopped()
                     || global_design_vectors.len() < 2
                 {
+                    self.animation_progress = None;
                     global_design_vectors
                 } else {
                     if fractal.animation.not_paused_or_stopped() {
                         painter.ctx().request_repaint();
                     }
                     let cycle_scale = scale(global_design_vectors[1], global_design_vectors[0]);
-                    animation_progress = Some(AnimationProgress::new_from_cycle_scale(
+                    self.animation_progress = Some(AnimationProgress::new_from_cycle_scale(
                         cycle_scale as f64,
                         &fractal.animation,
                     ));
                     self.animation_paint_vectors(global_design_vectors, &transformations, to_screen)
                 };
-                self.paint_fractal(
-                    &painter,
-                    &paint_vectors,
-                    animation_progress,
-                    &transformations,
-                );
+                self.paint_fractal(&painter, &paint_vectors, &transformations);
             }
         }
 
@@ -539,8 +523,7 @@ impl eframe::App for FractalApp {
             .stroke(Stroke::NONE)
             .show(ui, |ui| {
                 ui.set_max_width(270.0);
-                CollapsingHeader::new("Settings")
-                    .show(ui, |ui| self.options_ui(ui, animation_progress));
+                CollapsingHeader::new("Settings").show(ui, |ui| self.options_ui(ui));
             });
         if lines_style != self.fractals[self.fractal_index].lines_style {
             handle_line_style_change(self);

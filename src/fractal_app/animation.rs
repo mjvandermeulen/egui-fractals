@@ -11,7 +11,7 @@ pub mod player_state;
 
 #[must_use]
 pub fn scale_rotate_and_translate_segments(
-    segments: &[PointVectorSegment],
+    segments: Vec<PointVectorSegment>,
     rotation_center: Pos2,
     rotation: Rot2,
     scale: f32,
@@ -19,7 +19,7 @@ pub fn scale_rotate_and_translate_segments(
 ) -> Vec<PointVectorSegment> {
     let translation = translation.unwrap_or(Vec2::ZERO);
     segments
-        .iter()
+        .into_iter()
         .map(|segment| PointVectorSegment {
             start: rotation_center
                 + rotation * (segment.start - rotation_center) * scale
