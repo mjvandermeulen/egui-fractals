@@ -37,7 +37,10 @@ use crate::fractal_app::{
         animation_helpers::custom_center_translation,
         animation_structs_and_enums::{AnimationZoomStyle, Triangle},
     },
-    paint_fractal_helpers::{segments_from_path, transformations_from_design},
+    paint_fractal_helpers::{
+        paint_spiral_identity_triangle_under_the_hood, segments_from_path,
+        transformations_from_design,
+    },
     structs_and_enums::{SegmentTransformation, ShowDesign, UiState},
 };
 
@@ -51,6 +54,7 @@ pub struct FractalApp {
     fractal_index: usize,
     #[serde(skip)]
     latest_painted_line_count: usize, // line count of the most recently painted fractal.
+    spiral_sim: bool,
     #[serde(skip)]
     show_design: ShowDesign,
     #[serde(skip)]
@@ -76,6 +80,7 @@ impl Default for FractalApp {
             fractals: fractals(),
             fractal_index: 0,
             latest_painted_line_count: 0,
+            spiral_sim: false,
             show_design: ShowDesign::Hide,
             fine_tune: 1.0,
             hovered_line: None,
@@ -103,11 +108,12 @@ impl FractalApp {
         }
     }
 
-    fn stats_ui(&self, ui: &mut Ui) {
+    fn stats_ui(&mut self, ui: &mut Ui) {
         ui.label(format!(
             "Painted line count: {}",
             self.latest_painted_line_count
         ));
+        ui.checkbox(&mut self.spiral_sim, "Paint Spiral Similarity Triangle");
     }
     #[expect(clippy::too_many_lines)]
     fn options_ui(&mut self, ui: &mut Ui, animation_progress: Option<AnimationProgress>) {
@@ -419,15 +425,11 @@ impl FractalApp {
 
         self.latest_painted_line_count = shapes.len();
         painter.extend(shapes);
-        if let Some(Triangle {
-            a: center,
-            b: point,
-            c: point_image,
-        }) = self.spiral_similarity_trangle
-        {
-            painter.line_segment([center, point], Stroke::new(2.0, Color32::GREEN));
-            painter.line_segment([center, point_image], Stroke::new(2.0, Color32::RED));
-        }
+        paint_spiral_identity_triangle_under_the_hood(
+            painter,
+            &self.spiral_similarity_trangle,
+            self.spiral_sim,
+        );
     }
 }
 
@@ -524,7 +526,7 @@ impl eframe::App for FractalApp {
             .stroke(Stroke::NONE)
             .show(ui, |ui| {
                 ui.set_max_width(270.0);
-                CollapsingHeader::new("Stats").show(ui, |ui| self.stats_ui(ui));
+                CollapsingHeader::new("Under the hood").show(ui, |ui| self.stats_ui(ui));
             });
         Frame::popup(ui.style())
             .stroke(Stroke::NONE)

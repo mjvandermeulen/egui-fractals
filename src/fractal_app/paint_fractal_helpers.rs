@@ -1,8 +1,8 @@
 use std::vec;
 
-use egui::{Color32, Rect, Shape};
+use egui::{Color32, Painter, Rect, Shape, Stroke};
 
-use crate::fractal_app::animation::animation_structs_and_enums::AnimationProgress;
+use crate::fractal_app::animation::animation_structs_and_enums::{AnimationProgress, Triangle};
 
 use super::structs_and_enums::{Fractal, PointVectorSegment, SegmentTransformation};
 
@@ -186,4 +186,21 @@ pub fn paint_fractal_lines(
         std::mem::swap(&mut branches, &mut new_branches);
     }
     shapes
+}
+
+pub fn paint_spiral_identity_triangle_under_the_hood(
+    painter: &Painter,
+    spiral_similarity_trangle: &Option<Triangle>,
+    do_paint: bool,
+) {
+    if do_paint
+        && let Some(&Triangle {
+            a: center,
+            b: point,
+            c: point_image,
+        }) = spiral_similarity_trangle.as_ref()
+    {
+        painter.line_segment([center, point], Stroke::new(2.0, Color32::GREEN));
+        painter.line_segment([center, point_image], Stroke::new(2.0, Color32::RED));
+    }
 }
