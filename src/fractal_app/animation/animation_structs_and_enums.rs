@@ -47,7 +47,7 @@ impl Animation {
         p.elapsed_cycles >= self.ln_loop_scale as f64
     }
 
-    /// Call once per frame with `ctx.input(|i| i.stable_dt)`.
+    /// Call once per frame with `ctx.input(|i| i.stable_dt)` (in seconds)
     pub fn update(&mut self, dt: f32) {
         // Clamp so a stalled frame (window drag, background tab) doesn't cause a jump.
         let dt = f64::from(dt.at_most(0.1));
@@ -68,6 +68,8 @@ impl Animation {
         }
     }
 
+    // TODO: small BUG:
+    // It is "possible" to pause at `ln_scale` of 0.0 in ReverseMode::ReverseInfinite mode...
     pub fn reversing_mode(&self) -> ReverseMode {
         match self.player_state {
             PlayerState::Paused(_) if self.ln_scale == 0.0 => ReverseMode::Reverse,

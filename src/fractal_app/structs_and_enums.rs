@@ -5,11 +5,10 @@ use super::animation::animation_structs_and_enums::Animation;
 
 #[derive(PartialEq, Eq)]
 
-// TODO!!!! rename to Show, since Hide does not makes sense:
-pub enum ShowDesign {
-    Hide,        // ShowFractal
-    ShowPressed, // ShowDesignPressed
-    ShowToggled, // ShowDesignToggled
+pub enum Show {
+    Fractal,       // ShowFractal
+    DesignTemp,    // ShowDesignPressed
+    DesignToggled, // ShowDesignToggled
 }
 
 #[derive(PartialEq, Eq, Clone, Copy, Debug)]

@@ -1,6 +1,6 @@
 use egui::{NumExt as _, Rect, Response, emath::RectTransform};
 
-use crate::fractal_app::structs_and_enums::ShowDesign;
+use crate::fractal_app::structs_and_enums::Show;
 
 use super::{
     FractalApp, UiState,
@@ -88,23 +88,23 @@ pub fn handle_keyboard_input(ui: &egui::Ui, fractal_app: &mut FractalApp) {
         }
     }
 
-    fractal_app.show_design = match fractal_app.show_design {
-        ShowDesign::Hide => match (keys.shift_only, keys.d_pressed) {
-            (_, false) => ShowDesign::Hide,
-            (true, true) => ShowDesign::ShowToggled,
-            (false, true) => ShowDesign::ShowPressed,
+    fractal_app.show = match fractal_app.show {
+        Show::Fractal => match (keys.shift_only, keys.d_pressed) {
+            (_, false) => Show::Fractal,
+            (true, true) => Show::DesignToggled,
+            (false, true) => Show::DesignTemp,
         },
-        ShowDesign::ShowPressed => {
+        Show::DesignTemp => {
             if keys.d_down {
-                ShowDesign::ShowPressed
+                Show::DesignTemp
             } else {
-                ShowDesign::Hide
+                Show::Fractal
             }
         }
-        ShowDesign::ShowToggled => match (keys.shift_only, keys.d_pressed) {
-            (_, false) => ShowDesign::ShowToggled,
-            (true, true) => ShowDesign::Hide,
-            (false, true) => ShowDesign::ShowPressed,
+        Show::DesignToggled => match (keys.shift_only, keys.d_pressed) {
+            (_, false) => Show::DesignToggled,
+            (true, true) => Show::Fractal,
+            (false, true) => Show::DesignTemp,
         },
     };
 

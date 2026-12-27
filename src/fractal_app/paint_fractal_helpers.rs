@@ -149,9 +149,9 @@ pub fn paint_fractal_lines(
     for d in 1..=max_depth {
         let mut color = line_color(d, color_offset, fractal);
         if d == max_depth
+            && !fractal.replace_line
             && let Some(animation_progress) = animation_progress
             && animation_progress.looping_started()
-            && !fractal.replace_line
         {
             let p = animation_progress.phase();
             // TODO: make the line grow in length, instead of fade in :)

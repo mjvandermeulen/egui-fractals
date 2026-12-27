@@ -41,7 +41,7 @@ use crate::fractal_app::{
         paint_spiral_identity_triangle_under_the_hood, segments_from_path,
         transformations_from_design,
     },
-    structs_and_enums::{SegmentTransformation, ShowDesign, UiState},
+    structs_and_enums::{SegmentTransformation, Show, UiState},
 };
 
 // TODO: find the error that pops op when the vec gets too large.
@@ -56,7 +56,7 @@ pub struct FractalApp {
     latest_painted_line_count: usize, // line count of the most recently painted fractal.
     spiral_sim: bool,
     #[serde(skip)]
-    show_design: ShowDesign,
+    show: Show,
     #[serde(skip)]
     fine_tune: f32, //  1.0 (default), 10.0 times <Alt> 100.0 times <Ctrl> and 1000.0 times <Ctrl-Alt>
     #[serde(skip)]
@@ -81,7 +81,7 @@ impl Default for FractalApp {
             fractal_index: 0,
             latest_painted_line_count: 0,
             spiral_sim: false,
-            show_design: ShowDesign::Hide,
+            show: Show::Fractal,
             fine_tune: 1.0,
             hovered_line: None,
             spiral_similarity_trangle: None,
@@ -446,7 +446,6 @@ impl eframe::App for FractalApp {
 
     /// Called each time the UI needs repainting, which may be many times per second.
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let delta_time = ui.ctx().input(|i| i.stable_dt);
         let painter = Painter::new(
             ui.ctx().clone(),
             ui.layer_id(),
@@ -454,6 +453,8 @@ impl eframe::App for FractalApp {
         );
 
         let fractal = &mut self.fractals[self.fractal_index];
+
+        let delta_time = ui.ctx().input(|i| i.stable_dt);
         fractal.animation.update(delta_time);
 
         let to_screen = RectTransform::from_to(
@@ -484,14 +485,20 @@ impl eframe::App for FractalApp {
         }
 
         // --- paint (and animate) ---
+
+        // LEFT OFF HERE: add progress to animation
+
+        // set to None right here
+        // update
+
         let mut animation_progress: Option<AnimationProgress> = None;
         let global_design_vectors =
             reversible_lines_to_global_line_vectors(&fractal.design_lines, to_screen);
-        match self.show_design {
-            ShowDesign::ShowToggled | ShowDesign::ShowPressed => {
+        match self.show {
+            Show::DesignToggled | Show::DesignTemp => {
                 self.paint_design(&painter, &global_design_vectors);
             }
-            ShowDesign::Hide => {
+            Show::Fractal => {
                 let transformations = transformations_from_design(fractal, &global_design_vectors);
                 let paint_vectors = if fractal.animation.is_stopped()
                     || global_design_vectors.len() < 2
