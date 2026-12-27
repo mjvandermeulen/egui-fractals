@@ -4,7 +4,10 @@ use std::{f32::consts::LN_2, time::Duration};
 use egui::{NumExt as _, Pos2};
 use serde::{Deserialize, Serialize};
 
-use crate::fractal_app::animation::player_state::{PlayerState, ReverseMode};
+use crate::fractal_app::{
+    animation::player_state::{PlayerState, ReverseMode},
+    structs_and_enums::PointVectorSegment,
+};
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Serialize, Deserialize)]
 pub enum AnimationZoomStyle {
@@ -156,18 +159,25 @@ pub struct AnimationProgress {
 }
 
 impl AnimationProgress {
-    pub fn new_from_cycle_scale(cycle_scale: f64, animation: &Animation) -> Self {
+    // add loop_cycle as a field
+    // add `step_phase`: usize
+    //   The ln_loop_scale falls in the loop cycle
+    //   The loop_cycle starts "too early" and the trunk needs to be moved out of the view step_phase steps.
+    //   Far into the loop the trunk is too far out and needs to be moved step_phase steps back
+    //   When the ln_scale is in the current step_phase: no change it is needed.
+    pub fn new_from_path(segments: &[PointVectorSegment], animation: &Animation) -> Self {
+        let cycle_scale = (segments[0].length() / segments[1].length()) as f64;
         let ln_cycle_scale = cycle_scale.ln();
         let loop_cycle = (animation.ln_loop_scale as f64 / ln_cycle_scale).floor();
 
         let elapsed_cycles = animation.ln_scale / ln_cycle_scale; // HACK tried: .abs(); see negative note below. This works, but flips to zooming OUT when generator is larger.
         let phase: f32 = elapsed_cycles.rem_euclid(1.0) as f32; // NOTE: -4.3.fract = -0.3 which is wrong.
+        // TODO!!!!!!!!!!!!!!!
+        // let scale_step
+        // let cycle_scale_pointer_step
 
-        // TODO!!: If the generator is bigger than the initiator, the cycle_scale is smaller than 1,
-        //   so the cycle_scale.ln() is negative!
-        //   This messes with the inequality comparison here and in `loop_started`
+        // TODO! BUGGY if the generator is larger than the initiator.
         let loop_scale_reached = elapsed_cycles >= loop_cycle;
-
         if !loop_scale_reached && animation.reversing_mode() == ReverseMode::Reverse {
             Self {
                 elapsed_cycles,

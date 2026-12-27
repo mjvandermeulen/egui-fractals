@@ -10,11 +10,6 @@ use crate::fractal_app::{
     tools::scale_and_rotate_point,
 };
 
-// TODO: simple: remove and just do the math where called.
-pub fn scale(reference: PointVectorSegment, target: PointVectorSegment) -> f32 {
-    target.delta.length() / reference.delta.length()
-}
-
 /// Returns the center `A` of the spiral similarity that maps `source`
 /// onto `image` (start to start, end to end).
 ///

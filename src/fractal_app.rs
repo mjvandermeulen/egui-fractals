@@ -17,8 +17,8 @@ use egui::{
 use std::f32::consts::LN_2;
 
 use animation::{
-    animation_helpers::scale, animation_helpers::spiral_similarity_center,
-    animation_structs_and_enums::AnimationProgress, scale_rotate_and_translate_segments,
+    animation_helpers::spiral_similarity_center, animation_structs_and_enums::AnimationProgress,
+    scale_rotate_and_translate_segments,
 };
 use design_helpers::{
     handle_line_style_change, paint_directed_line_segment, reversible_lines_to_global_line_vectors,
@@ -321,41 +321,20 @@ impl FractalApp {
         transformations: &[SegmentTransformation],
         to_screen: RectTransform,
     ) -> Vec<PointVectorSegment> {
+        assert!(
+            segments.len() > 1,
+            "initiator and at least one generator required"
+        );
         let Some(progress) = self.animation_progress else {
             return segments;
         };
-        let default_generator_index = match segments.len() {
-            0 => {
-                log::warn!(
-                    "The global design vectors Vec is empty. The initiator segment (index 0) should always be there."
-                );
-                return segments;
-            }
-            1 => {
-                log::warn!(
-                    "Animation is trying to start, but there are no generator segments. This should never happen."
-                );
-                return segments;
-            }
-            _ => 1,
-        };
-        // projection branches
-        //   initialy (for a year) I projected the first generator (source) branch (branch[1]) onto the initiator (target) branch (branch[0])
-
-        // START HACKING HERE ------------------------------------------------------------------------------------------------------------------
-        // let transformations =
-        //     transformations_from_design(&self.fractals[self.fractal_index], &segments);
-        let (source_segment, target_segment) = if let Some((_parent, child)) = segments_from_path(
-            &segments,
-            transformations,
-            &[0, 0, 1], //&[0, 1, 0, 1],
-            3,
-        ) {
-            (child, segments[0]) // Project the child onto the parent segment.
+        let (source_segment, target_segment) = if let Some((_parent, child)) =
+            segments_from_path(&segments, transformations, &[0, 0, 1], 3)
+        {
+            (child, segments[0])
         } else {
-            (segments[default_generator_index], segments[0])
+            (segments[1], segments[0]) // default (for a year before this code)
         };
-        // END HACKING
 
         let animation = &mut self.fractals[self.fractal_index].animation;
         let center = spiral_similarity_center(&source_segment, &target_segment)
@@ -497,9 +476,8 @@ impl eframe::App for FractalApp {
                     if fractal.animation.not_paused_or_stopped() {
                         painter.ctx().request_repaint();
                     }
-                    let cycle_scale = scale(global_design_vectors[1], global_design_vectors[0]);
-                    self.animation_progress = Some(AnimationProgress::new_from_cycle_scale(
-                        cycle_scale as f64,
+                    self.animation_progress = Some(AnimationProgress::new_from_path(
+                        &global_design_vectors,
                         &fractal.animation,
                     ));
                     self.animation_paint_vectors(global_design_vectors, &transformations, to_screen)
