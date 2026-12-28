@@ -36,7 +36,7 @@ pub enum AnimationZoomStyle {
 pub struct Animation {
     // IDEA: usize: zoom focus branch.
     //   NOPE: Path: &[usize]
-    pub ln_scale: f64, // the state; negative = zoomed out past the start // TODO ask Claude about the f64
+    pub ln_scale: f32, // the state; negative = zoomed out past the start // TODO!!! ask Claude about the need for this to be f64.
     pub ln_scale_per_second: f32, // private, use the setter (TODO: private???)
     pub ln_loop_scale: f32, // start looping (wrapping) after zooming to this scale
     pub animation_zoom_style: AnimationZoomStyle,
@@ -48,14 +48,14 @@ impl Animation {
         let Some(p) = animation_progress else {
             return false;
         };
-        p.elapsed_cycles >= self.ln_loop_scale as f64
+        p.elapsed_cycles >= self.ln_loop_scale
     }
 
     /// Call once per frame with `ctx.input(|i| i.stable_dt)` (in seconds)
     pub fn update(&mut self, dt: f32) {
         // Clamp so a stalled frame (window drag, background tab) doesn't cause a jump.
-        let dt = f64::from(dt.at_most(0.1));
-        let step = f64::from(self.ln_scale_per_second) * dt;
+        let dt = dt.at_most(0.1);
+        let step = self.ln_scale_per_second * dt;
 
         match self.player_state {
             PlayerState::PlayingForward(_) => self.ln_scale += step,
@@ -153,25 +153,25 @@ impl Animation {
 #[derive(Debug, PartialEq, Clone, Copy)]
 /// All fields: 1 unit == 1 cycle
 pub struct AnimationProgress {
-    pub elapsed_cycles: f64, // elapsed cycles, including the fractional part of the current cycle. TODO: check with Claude. Claude recommends f64 for this, because it can be large and we want to avoid rounding errors. The fractional part is the phase of the current cycle.
+    pub elapsed_cycles: f32, // elapsed cycles, including the fractional part of the current cycle. TODO: check with Claude. Claude recommends f64 for this, because it can be large and we want to avoid rounding errors. The fractional part is the phase of the current cycle.
     pub loop_repetitions: i128, // how many times the loop_cycle has been completed. // could be negative, scaling down.
     pub elapsed_wrapped: f32, // If loop_cycle reached, this is loop_cycle plus phase. Otherwise it's elapsed_cycles.
 }
 
 impl AnimationProgress {
-    // add loop_cycle as a field
+    // add loop_cycle as a field??? NEEDED?
     // add `step_phase`: usize
     //   The ln_loop_scale falls in the loop cycle
     //   The loop_cycle starts "too early" and the trunk needs to be moved out of the view step_phase steps.
     //   Far into the loop the trunk is too far out and needs to be moved step_phase steps back
     //   When the ln_scale is in the current step_phase: no change it is needed.
     pub fn new_from_path(segments: &[PointVectorSegment], animation: &Animation) -> Self {
-        let cycle_scale = (segments[0].length() / segments[1].length()) as f64;
+        let cycle_scale = segments[0].length() / segments[1].length();
         let ln_cycle_scale = cycle_scale.ln();
-        let loop_cycle = (animation.ln_loop_scale as f64 / ln_cycle_scale).floor();
+        let loop_cycle = (animation.ln_loop_scale / ln_cycle_scale).floor();
 
         let elapsed_cycles = animation.ln_scale / ln_cycle_scale; // HACK tried: .abs(); see negative note below. This works, but flips to zooming OUT when generator is larger.
-        let phase: f32 = elapsed_cycles.rem_euclid(1.0) as f32; // NOTE: -4.3.fract = -0.3 which is wrong.
+        let phase = elapsed_cycles.rem_euclid(1.0); // NOTE: -4.3.fract = -0.3 which is wrong.
         // TODO!!!!!!!!!!!!!!!
         // let scale_step
         // let cycle_scale_pointer_step
@@ -182,25 +182,25 @@ impl AnimationProgress {
             Self {
                 elapsed_cycles,
                 loop_repetitions: 0,
-                elapsed_wrapped: elapsed_cycles as f32,
+                elapsed_wrapped: elapsed_cycles,
             }
         } else {
             Self {
                 elapsed_cycles,
                 loop_repetitions: (elapsed_cycles.floor() - loop_cycle) as i128,
-                elapsed_wrapped: loop_cycle as f32 + phase,
+                elapsed_wrapped: loop_cycle + phase,
             }
         }
     }
 
     pub fn phase(&self) -> f32 {
-        self.elapsed_cycles.rem_euclid(1.0) as f32
+        self.elapsed_cycles.rem_euclid(1.0)
     }
 
     /// the loop cycle has been reached, animated and has at least been restarted once.
     /// don't confuse with `loop_cycle_reached`
     pub fn looping_started(&self) -> bool {
-        self.elapsed_cycles > self.elapsed_wrapped as f64
+        self.elapsed_cycles > self.elapsed_wrapped
     }
 }
 #[derive(PartialEq, Eq)]

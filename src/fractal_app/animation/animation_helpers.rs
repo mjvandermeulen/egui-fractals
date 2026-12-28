@@ -94,7 +94,7 @@ pub fn custom_center_translation(
     if let AnimationZoomStyle::CustomZoomCenter(Some(custom_zoom_center)) =
         animation.animation_zoom_style
     {
-        let true_scale = cycle_scale.powf(progress.elapsed_cycles as f32);
+        let true_scale = cycle_scale.powf(progress.elapsed_cycles);
         let true_rotation = Rot2::from_angle(0.0);
         let global_custom_center = to_screen * custom_zoom_center;
         let new_global_custom_c =
