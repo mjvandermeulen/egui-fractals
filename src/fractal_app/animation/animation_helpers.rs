@@ -37,17 +37,17 @@ use crate::fractal_app::{
 /// (up to rounding).
 pub fn spiral_similarity_center(
     source: &PointVectorSegment,
-    image: &PointVectorSegment,
+    target: &PointVectorSegment,
 ) -> Option<Pos2> {
     let mul = |a: Vec2, b: Vec2| vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
 
-    let (u, v) = (source.delta, image.delta);
+    let (u, v) = (source.delta, target.delta);
     let den = u - v;
     if den.length_sq() <= 1e-6 * u.length_sq().max(v.length_sq()) {
         return None;
     }
 
-    let num = mul(u, image.start.to_vec2()) - mul(v, source.start.to_vec2());
+    let num = mul(u, target.start.to_vec2()) - mul(v, source.start.to_vec2());
     let a = mul(num, vec2(den.x, -den.y)) / den.length_sq();
     Some(a.to_pos2())
 }

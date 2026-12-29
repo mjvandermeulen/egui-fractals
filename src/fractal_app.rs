@@ -34,6 +34,7 @@ use bench_helpers::save_bench_prep_parallel_struct_to_json;
 
 use crate::fractal_app::{
     animation::{
+        adjust_step,
         animation_helpers::custom_center_translation,
         animation_structs_and_enums::{AnimationZoomStyle, Triangle},
     },
@@ -82,7 +83,7 @@ impl Default for FractalApp {
             fractals: fractals(),
             fractal_index: 0,
             latest_painted_line_count: 0,
-            spiral_sim: false,
+            spiral_sim: true,
             show: Show::Fractal,
             fine_tune: 1.0,
             hovered_line: None,
@@ -317,7 +318,7 @@ impl FractalApp {
     #[must_use]
     fn animation_paint_vectors(
         &mut self,
-        segments: Vec<PointVectorSegment>, // global design vectors, consumed.
+        mut segments: Vec<PointVectorSegment>, // global design vectors, consumed.
         transformations: &[SegmentTransformation],
         to_screen: RectTransform,
     ) -> Vec<PointVectorSegment> {
@@ -328,15 +329,18 @@ impl FractalApp {
         let Some(progress) = self.animation_progress else {
             return segments;
         };
-        let (source_segment, target_segment) = if let Some((_parent, child)) =
-            segments_from_path(&segments, transformations, &[0, 0, 1], 3)
-        {
+        let animation = &mut self.fractals[self.fractal_index].animation;
+        let (source_segment, target_segment) = if let Some((_parent, child)) = segments_from_path(
+            &segments,
+            transformations,
+            &animation.path,
+            animation.path.len(),
+        ) {
             (child, segments[0])
         } else {
             (segments[1], segments[0]) // default (for a year before this code)
         };
 
-        let animation = &mut self.fractals[self.fractal_index].animation;
         let center = spiral_similarity_center(&source_segment, &target_segment)
             .unwrap_or(Pos2::new(0.0, 0.0)); // NOTE: This is actually OK: None means: identity tranformation: So pick your center at will.
         // To VISUALIZE:
@@ -359,7 +363,21 @@ impl FractalApp {
         let custom_translation =
             custom_center_translation(animation, center, cycle_scale, progress, to_screen);
 
-        scale_rotate_and_translate_segments(segments, center, rotation, scale, custom_translation)
+        segments = scale_rotate_and_translate_segments(
+            segments,
+            center,
+            rotation,
+            scale,
+            custom_translation,
+        );
+        // LEFT OFF HERE:
+        // not needed when ::ReverseMode & < scale stuff. Think about this. It's new and different
+        adjust_step(
+            segments,
+            transformations,
+            &self.animation_progress,
+            &animation.path,
+        )
     }
 
     fn paint_design(&self, painter: &Painter, design_vectors: &[PointVectorSegment]) {

@@ -28,22 +28,27 @@ pub fn transformations_from_design(
         .collect()
 }
 
-/// Returns the `(parent, child)` [`PointVectorSegment`]s reached by following
-/// `path` through the fractal, starting from the initiator (`design_segments[0]`).
+/// Returns the `(parent, child)` [`PointVectorSegment`]s reached after `step`
+/// transformations, starting from the initiator (`design_segments[0]`).
 ///
 /// Each entry in `path` is an index into `transformations`, applied to the
-/// segment produced by the previous step. The child is the final segment, and
-/// the parent is the segment it was transformed from.
+/// segment produced by the previous one. `path` repeats if `step` exceeds its
+/// length. The child is the final segment, and the parent is the segment it
+/// was transformed from.
 ///
-/// e.g. `path = [1, 5, 2, 6]`:
+/// e.g. `path = [1, 5, 2, 6]` with `step = 4`:
 /// - the initiator is transformed by `transformations[1]`
 /// - that result is transformed by `transformations[5]`
-/// - that result is transformed by `transformations[2]`, yielding the `parent_segment`
-/// - the `parent_segment` is transformed by `transformations[6]`, yielding the `child_segment`
+/// - that result is transformed by `transformations[2]`, yielding the parent
+/// - the parent is transformed by `transformations[6]`, yielding the child
 ///
-/// For an empty `path`, both parent and child are the initiator.
+/// With `step = 5`, `transformations[1]` is then applied again.
 ///
-/// Returns `None` if there are fewer than two design segments.
+/// If `path` is empty or `step` is 0, both parent and child are the initiator.
+///
+/// Returns `None` if there are fewer than two design segments, or if a
+/// visited `path` entry is out of range for `transformations`.
+///
 // TODO: move to helpers.rs
 pub fn segments_from_path(
     design_segments: &[PointVectorSegment],
@@ -57,7 +62,7 @@ pub fn segments_from_path(
     let initiator = design_segments[0];
     path.iter()
         .cycle()
-        .take(step + 1)
+        .take(step)
         .try_fold((initiator, initiator), |(_, child), &t| {
             // NOTE the `?`
             let next = child.transform(transformations.get(t).copied()?);

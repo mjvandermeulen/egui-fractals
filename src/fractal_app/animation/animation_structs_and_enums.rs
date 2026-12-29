@@ -34,11 +34,10 @@ pub enum AnimationZoomStyle {
 //
 #[derive(PartialEq, Clone, Debug, Serialize, Deserialize)]
 pub struct Animation {
-    // IDEA: usize: zoom focus branch.
-    //   NOPE: Path: &[usize]
     pub ln_scale: f32, // the state; negative = zoomed out past the start // TODO!!! ask Claude about the need for this to be f64.
     pub ln_scale_per_second: f32, // private, use the setter (TODO: private???)
     pub ln_loop_scale: f32, // start looping (wrapping) after zooming to this scale
+    pub path: Vec<usize>,
     pub animation_zoom_style: AnimationZoomStyle,
     pub player_state: PlayerState,
 }
@@ -156,26 +155,32 @@ pub struct AnimationProgress {
     pub elapsed_cycles: f32, // elapsed cycles, including the fractional part of the current cycle. TODO: check with Claude. Claude recommends f64 for this, because it can be large and we want to avoid rounding errors. The fractional part is the phase of the current cycle.
     pub loop_repetitions: i128, // how many times the loop_cycle has been completed. // could be negative, scaling down.
     pub elapsed_wrapped: f32, // If loop_cycle reached, this is loop_cycle plus phase. Otherwise it's elapsed_cycles.
+    pub step_adjustment: i32,
 }
 
 impl AnimationProgress {
-    // add loop_cycle as a field??? NEEDED?
     // add `step_phase`: usize
     //   The ln_loop_scale falls in the loop cycle
     //   The loop_cycle starts "too early" and the trunk needs to be moved out of the view step_phase steps.
     //   Far into the loop the trunk is too far out and needs to be moved step_phase steps back
     //   When the ln_scale is in the current step_phase: no change it is needed.
     pub fn new_from_path(segments: &[PointVectorSegment], animation: &Animation) -> Self {
+        let path_len = animation.path.len();
         let cycle_scale = segments[0].length() / segments[1].length();
         let ln_cycle_scale = cycle_scale.ln();
-        let loop_cycle = (animation.ln_loop_scale / ln_cycle_scale).floor();
+        let loop_cycle = animation.ln_loop_scale.div_euclid(ln_cycle_scale);
+        let ln_lc_phase = animation.ln_loop_scale.rem_euclid(ln_cycle_scale) / ln_cycle_scale;
+        #[expect(clippy::cast_possible_wrap)]
+        let loop_scale_step = ((ln_lc_phase * path_len as f32) as i32).at_most(path_len as i32 - 1);
 
-        let elapsed_cycles = animation.ln_scale / ln_cycle_scale; // HACK tried: .abs(); see negative note below. This works, but flips to zooming OUT when generator is larger.
+        let elapsed_cycles = animation.ln_scale / ln_cycle_scale;
         let phase = elapsed_cycles.rem_euclid(1.0); // NOTE: -4.3.fract = -0.3 which is wrong.
-        // TODO!!!!!!!!!!!!!!!
-        // let scale_step
-        // let cycle_scale_pointer_step
 
+        #[expect(clippy::cast_possible_wrap)]
+        let current_scale_step = ((phase * path_len as f32) as i32).at_most(path_len as i32 - 1);
+
+        // if scale_step is bigger than cycle_scale_step: good, positive
+        let step_adjustment: i32 = current_scale_step - loop_scale_step - 1;
         // TODO! BUGGY if the generator is larger than the initiator.
         let loop_scale_reached = elapsed_cycles >= loop_cycle;
         if !loop_scale_reached && animation.reversing_mode() == ReverseMode::Reverse {
@@ -183,12 +188,14 @@ impl AnimationProgress {
                 elapsed_cycles,
                 loop_repetitions: 0,
                 elapsed_wrapped: elapsed_cycles,
+                step_adjustment,
             }
         } else {
             Self {
                 elapsed_cycles,
                 loop_repetitions: (elapsed_cycles.floor() - loop_cycle) as i128,
                 elapsed_wrapped: loop_cycle + phase,
+                step_adjustment,
             }
         }
     }
