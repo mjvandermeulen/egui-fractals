@@ -28,6 +28,8 @@ pub fn transformations_from_design(
         .collect()
 }
 
+/// OBSOLETE DOCTEXT
+///
 /// Returns the `(parent, child)` [`PointVectorSegment`]s reached after `step`
 /// transformations, starting from the initiator (`design_segments[0]`).
 ///
@@ -50,24 +52,42 @@ pub fn transformations_from_design(
 /// visited `path` entry is out of range for `transformations`.
 ///
 // TODO: move to helpers.rs
-pub fn segments_from_path(
+pub fn target_segment_from_path(
     design_segments: &[PointVectorSegment],
     transformations: &[SegmentTransformation],
     path: &[usize],
-    step: usize,
-) -> Option<(PointVectorSegment, PointVectorSegment)> {
+    step: i32,
+) -> Option<PointVectorSegment> {
+    #[expect(clippy::cast_possible_wrap, clippy::cast_possible_truncation)]
+    let len = path.len() as i32;
+    assert!(
+        step > -len && step <= len,
+        "step should not be out of range (-path.len, path.len()].  step = {step}"
+    );
     if design_segments.len() < 2 {
         return None;
     }
     let initiator = design_segments[0];
-    path.iter()
-        .cycle()
-        .take(step)
-        .try_fold((initiator, initiator), |(_, child), &t| {
-            // NOTE the `?`
-            let next = child.transform(transformations.get(t).copied()?);
-            Some((child, next))
-        })
+    if step < 0 {
+        let step = -step as usize;
+        path.iter()
+            .rev()
+            .take(step)
+            .try_fold(initiator, |target, &t| {
+                let next = target.transform_inverse(*transformations.get(t)?);
+                Some(next)
+            })
+    } else {
+        let step = step as usize;
+        path.iter()
+            .cycle() // not really needed, since assert above. Turn above into debug warn maybe, and allow for this?
+            .take(step)
+            .try_fold(initiator, |target, &t| {
+                // NOTE the `?`
+                let next = target.transform(*transformations.get(t)?);
+                Some(next)
+            })
+    }
 }
 
 const RAINBOW_COLORS: [Color32; 6] = [

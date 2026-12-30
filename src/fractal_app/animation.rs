@@ -6,7 +6,7 @@ use crate::fractal_app::{
     animation::{
         animation_helpers::spiral_similarity_center, animation_structs_and_enums::AnimationProgress,
     },
-    paint_fractal_helpers::segments_from_path,
+    paint_fractal_helpers::target_segment_from_path,
     structs_and_enums::SegmentTransformation,
 };
 
@@ -71,34 +71,11 @@ pub fn adjust_step(
         return segments;
     };
     let step = progress.step_adjustment;
-    match step {
-        ..0 => {
-            log::info!("NEGATIVE step_adjustment: {step}");
-            if let Some((_parent, source)) =
-                // TODO!!!!!!!!: I'm not sure -step is is right. think it through!!!!!!
-                segments_from_path(&segments, transformations, path, -step as usize)
-            {
-                let target = segments[0];
-                spiral_similarity_segments_from_segment_pair(segments, source, target)
-            } else {
-                segments
-            }
-        } // TODO!!!!!!!
-        0 => {
-            log::info!("0 step_adjustment: {step}");
-            segments
-        }
-        1.. => {
-            log::info!("POSITIVE step_adjustment: {step}");
-            // project the initiator segment[0] to the fractal branch reached by following the path to `path[step]`
-            if let Some((_parent, target)) =
-                segments_from_path(&segments, transformations, path, step as usize)
-            {
-                let source = segments[0];
-                spiral_similarity_segments_from_segment_pair(segments, source, target)
-            } else {
-                segments
-            }
-        }
+    log::info!("{step:3}");
+    if let Some(target) = target_segment_from_path(&segments, transformations, path, step) {
+        let source = segments[0];
+        spiral_similarity_segments_from_segment_pair(segments, source, target)
+    } else {
+        segments
     }
 }

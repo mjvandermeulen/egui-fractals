@@ -96,9 +96,15 @@ impl PointVectorSegment {
     #[must_use]
     pub fn transform(&self, transformation: SegmentTransformation) -> Self {
         let start = self.start + transformation.start_rot_scale * self.delta;
-        let delta: Vec2 = transformation.rot * self.delta;
+        let delta: Vec2 = transformation.delta_rot_scale * self.delta;
         Self { start, delta }
     }
+    pub fn transform_inverse(&self, transformation: SegmentTransformation) -> Self {
+        let delta: Vec2 = transformation.delta_rot_scale.inverse() * self.delta;
+        let start = self.start - transformation.delta_rot_scale * delta; // Note: delta, not the old self.delta
+        Self { start, delta }
+    }
+
     #[must_use]
     pub fn line(&self) -> [Pos2; 2] {
         [self.start, self.start + self.delta]
@@ -143,7 +149,7 @@ impl From<[Pos2; 2]> for PointVectorSegment {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct SegmentTransformation {
     pub start_rot_scale: egui::emath::Rot2, // scaled rotation projection of the source PointVectorSegment start onto the target start
-    pub rot: egui::emath::Rot2, // scaled rotation projection of the source delta onto the target delta
+    pub delta_rot_scale: egui::emath::Rot2, // scaled rotation projection of the source delta onto the target delta
 }
 
 impl SegmentTransformation {
@@ -160,7 +166,7 @@ impl SegmentTransformation {
                 * egui::emath::Rot2::from_angle(
                     mirror_sign * (starts_delta.angle() - base.delta.angle()),
                 ),
-            rot: design_line.delta.length() / base.delta.length()
+            delta_rot_scale: design_line.delta.length() / base.delta.length()
                 * egui::emath::Rot2::from_angle(
                     mirror_sign * (design_line.delta.angle() - base.delta.angle()),
                 ),

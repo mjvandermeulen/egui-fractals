@@ -39,7 +39,7 @@ use crate::fractal_app::{
         animation_structs_and_enums::{AnimationZoomStyle, Triangle},
     },
     paint_fractal_helpers::{
-        paint_spiral_identity_triangle_under_the_hood, segments_from_path,
+        paint_spiral_identity_triangle_under_the_hood, target_segment_from_path,
         transformations_from_design,
     },
     structs_and_enums::{SegmentTransformation, Show, UiState},
@@ -256,7 +256,7 @@ impl FractalApp {
         // NOTE: egui has a built in way to do this, but it's not as straightforward: `from_get_set`
         let mut zpm = fractal.animation.ln_scale_per_second * 60.0 / LN_2;
         if ui
-            .add(egui::Slider::new(&mut zpm, 5.0..=180.0).text("Animation Zooms per minutes"))
+            .add(egui::Slider::new(&mut zpm, 2.0..=60.0).text("Animation Zooms per minutes"))
             .on_hover_text("After one zoom the fractal doubles in size.")
             .changed()
         {
@@ -330,13 +330,14 @@ impl FractalApp {
             return segments;
         };
         let animation = &mut self.fractals[self.fractal_index].animation;
-        let (source_segment, target_segment) = if let Some((_parent, child)) = segments_from_path(
+        #[expect(clippy::cast_possible_wrap)]
+        let (source_segment, target_segment) = if let Some(target) = target_segment_from_path(
             &segments,
             transformations,
             &animation.path,
-            animation.path.len(),
+            animation.path.len() as i32,
         ) {
-            (child, segments[0])
+            (target, segments[0])
         } else {
             (segments[1], segments[0]) // default (for a year before this code)
         };
