@@ -100,9 +100,12 @@ impl PointVectorSegment {
         Self { start, delta }
     }
     pub fn transform_inverse(&self, transformation: SegmentTransformation) -> Self {
-        let delta: Vec2 = transformation.delta_rot_scale.inverse() * self.delta;
-        let start = self.start - transformation.delta_rot_scale * delta; // Note: delta, not the old self.delta
-        Self { start, delta }
+        let inverse_delta: Vec2 = transformation.delta_rot_scale.inverse() * self.delta;
+        let start = self.start - transformation.start_rot_scale * inverse_delta; // Note: inverse_delta, not the old self.delta
+        Self {
+            start,
+            delta: inverse_delta,
+        }
     }
 
     #[must_use]

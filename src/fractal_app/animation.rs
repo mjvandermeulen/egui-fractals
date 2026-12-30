@@ -72,7 +72,9 @@ pub fn adjust_step(
     };
     let step = progress.step_adjustment;
     log::info!("{step:3}");
-    if let Some(target) = target_segment_from_path(&segments, transformations, path, step) {
+    if step != 0
+        && let Some(target) = target_segment_from_path(&segments, transformations, path, step)
+    {
         let source = segments[0];
         spiral_similarity_segments_from_segment_pair(segments, source, target)
     } else {

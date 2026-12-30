@@ -67,11 +67,13 @@ pub fn target_segment_from_path(
     if design_segments.len() < 2 {
         return None;
     }
+
     let initiator = design_segments[0];
     if step < 0 {
         let step = -step as usize;
         path.iter()
             .rev()
+            .cycle() // ugly, but at times step is too negative, when quickly changing the view...
             .take(step)
             .try_fold(initiator, |target, &t| {
                 let next = target.transform_inverse(*transformations.get(t)?);
@@ -80,7 +82,7 @@ pub fn target_segment_from_path(
     } else {
         let step = step as usize;
         path.iter()
-            .cycle() // not really needed, since assert above. Turn above into debug warn maybe, and allow for this?
+            .cycle() // ugly, but at times step is too large, when quickly changing the view...
             .take(step)
             .try_fold(initiator, |target, &t| {
                 // NOTE the `?`
