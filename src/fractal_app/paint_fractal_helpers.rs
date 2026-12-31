@@ -177,16 +177,18 @@ pub fn paint_fractal_lines(
 
     let offset: usize = if let Some(p) = animation_progress {
         p.step_adjustment
-            .rem_euclid(fractal.animation.path.len() as i32) as usize
+            .rem_euclid(fractal.animation.path.len() as i32) as usize // change to isize
     } else {
         0
     };
-
-    // TODO: color the path:
-    for (d, &p) in (1..=max_depth).zip(fractal.animation.path.iter().cycle().skip(offset)) {
+    let mut path_branch: usize = 0;
+    let mut next_path_branch: usize = 0;
+    let t_count = transformations.len();
+    // ti: transformations index
+    for (d, &ti) in (1..=max_depth).zip(fractal.animation.path.iter().cycle().skip(offset)) {
         // OLD: for d in 1..=max_depth {
-        log::info!("{d:3} -> {p:3} d -> p");
-        let (mut color, mut accent_color) = line_color(d, color_offset, fractal);
+        log::info!("{d:3} -> {ti:3} d -> ti");
+        let (mut color, accent_color) = line_color(d, color_offset, fractal);
         if d == max_depth
             && !fractal.replace_line
             && let Some(animation_progress) = animation_progress
@@ -200,21 +202,20 @@ pub fn paint_fractal_lines(
 
         if d < max_depth {
             new_branches.clear();
-            new_branches.reserve(branches.len() * transformations.len());
+            new_branches.reserve(branches.len() * t_count);
         }
+        let mut c;
 
-        // iterate over stored parent branches
-        //  create a new branch per transformation and paint the line in it
-        //  if we're not at the max depth, store the new branch for the next iteration
-
-        // The nesting of the branch loop inside the transformations loop is purely for speed.
-        //   It is (just) noticibly faster with a 1 branch depth 17 MIRRORED tree.
-        // Benching: at least over 5% slower.
-        //   Feel free to read it the other way around, which I think is more intuitive.
-        for parent_branch in &branches {
-            for &transformation in transformations {
+        for (i, parent_branch) in branches.iter().enumerate() {
+            for (j, &transformation) in transformations.iter().enumerate() {
+                if i == path_branch && j == ti {
+                    next_path_branch = i * t_count + j;
+                    c = accent_color;
+                } else {
+                    c = color;
+                }
                 let current_branch = parent_branch.transform(transformation);
-                paint_line(&current_branch, accent_color);
+                paint_line(&current_branch, c);
                 // Criterion bench (2 ^ 19 test): wrapping in `if` gives a 8 - 12% improvement.
                 if d < max_depth {
                     new_branches.push(current_branch);
@@ -223,6 +224,8 @@ pub fn paint_fractal_lines(
         }
 
         std::mem::swap(&mut branches, &mut new_branches);
+        path_branch = next_path_branch;
+        log::info!("{path_branch:5} (next) path_branch");
     }
     shapes
 }
