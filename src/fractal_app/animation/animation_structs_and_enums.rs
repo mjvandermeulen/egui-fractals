@@ -37,7 +37,7 @@ pub struct Animation {
     pub ln_scale: f32, // the state; negative = zoomed out past the start // TODO!!! ask Claude about the need for this to be f64.
     pub ln_scale_per_second: f32, // private, use the setter (TODO: private???)
     pub ln_loop_scale: f32, // start looping (wrapping) after zooming to this scale
-    pub path: Vec<usize>,
+    pub path: Vec<usize>, // NOTE: will cause panics, if empty
     pub animation_zoom_style: AnimationZoomStyle,
     pub player_state: PlayerState,
 }
@@ -152,7 +152,7 @@ pub struct AnimationProgress {
     pub elapsed_cycles: f32, // elapsed cycles, including the fractional part of the current cycle. TODO: check with Claude. Claude recommends f64 for this, because it can be large and we want to avoid rounding errors. The fractional part is the phase of the current cycle.
     pub loop_repetitions: i128, // how many times the loop_cycle has been completed. // could be negative, scaling down.
     pub elapsed_wrapped: f32, // If loop_cycle reached, this is loop_cycle plus phase. Otherwise it's elapsed_cycles.
-    pub step_adjustment: i32,
+    pub step_adjustment: i32, // change to isize TODO!!!!!
 }
 
 impl AnimationProgress {

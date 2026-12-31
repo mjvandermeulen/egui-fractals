@@ -1,8 +1,13 @@
 use std::vec;
 
+use eframe::wgpu::Color;
 use egui::{Color32, Painter, Rect, Shape, Stroke};
+use log::info;
 
-use crate::fractal_app::animation::animation_structs_and_enums::{AnimationProgress, Triangle};
+use crate::fractal_app::animation::{
+    self,
+    animation_structs_and_enums::{AnimationProgress, Triangle},
+};
 
 use super::structs_and_enums::{Fractal, PointVectorSegment, SegmentTransformation};
 
@@ -102,28 +107,31 @@ const RAINBOW_COLORS: [Color32; 6] = [
 ];
 // const OLD_RAINBOW_COLORS: [Color32; 6] = [Color32::RED,Color32::ORANGE,Color32::YELLOW,Color32::GREEN,Color32::BLUE,Color32::MAGENTA];
 #[must_use]
-pub fn line_color(depth: usize, color_offset: i128, fractal: &Fractal) -> Color32 {
+pub fn line_color(depth: usize, color_offset: i128, fractal: &Fractal) -> (Color32, Color32) {
     if !fractal.rainbow {
-        return Color32::BLACK;
+        return (Color32::BLACK, Color32::RED);
     }
     let offset = if fractal.replace_line {
         0
     } else {
         color_offset
     };
-    RAINBOW_COLORS[(depth as i128 + offset).rem_euclid(RAINBOW_COLORS.len() as i128) as usize]
+    (
+        RAINBOW_COLORS[(depth as i128 + offset).rem_euclid(RAINBOW_COLORS.len() as i128) as usize],
+        Color32::BLACK,
+    )
 }
 
 pub fn paint_line_generator(
     shapes: &mut Vec<Shape>,
     rect: Rect,
     fractal: &Fractal,
-    color: Color32,
+
     depth: usize,
     max_depth: usize,
-) -> impl FnMut(&PointVectorSegment) {
+) -> impl FnMut(&PointVectorSegment, Color32) {
     let final_depth = depth == max_depth;
-    move |segment: &PointVectorSegment| {
+    move |segment: &PointVectorSegment, color: Color32| {
         let width = if fractal.replace_line {
             if final_depth {
                 fractal.fixed_final_line_width
@@ -161,30 +169,34 @@ pub fn paint_fractal_lines(
         Some(progress) => progress.loop_repetitions,
         None => 0,
     };
+    let (color, accent_color) = line_color(0, color_offset, fractal);
 
-    paint_line_generator(
-        &mut shapes,
-        rect,
-        fractal,
-        line_color(0, color_offset, fractal),
-        0,
-        max_depth,
-    )(&trunk); // generate closure and call immediately LEARN
+    paint_line_generator(&mut shapes, rect, fractal, 0, max_depth)(&trunk, accent_color); // generate closure and call immediately LEARN
     let mut branches: Vec<PointVectorSegment> = vec![trunk];
     let mut new_branches: Vec<PointVectorSegment> = Vec::new();
 
-    for d in 1..=max_depth {
-        let mut color = line_color(d, color_offset, fractal);
+    let offset: usize = if let Some(p) = animation_progress {
+        p.step_adjustment
+            .rem_euclid(fractal.animation.path.len() as i32) as usize
+    } else {
+        0
+    };
+
+    // TODO: color the path:
+    for (d, &p) in (1..=max_depth).zip(fractal.animation.path.iter().cycle().skip(offset)) {
+        // OLD: for d in 1..=max_depth {
+        log::info!("{d:3} -> {p:3} d -> p");
+        let (mut color, mut accent_color) = line_color(d, color_offset, fractal);
         if d == max_depth
             && !fractal.replace_line
             && let Some(animation_progress) = animation_progress
             && animation_progress.looping_started()
         {
-            let p = animation_progress.phase();
+            let phase = animation_progress.phase();
             // TODO: make the line grow in length, instead of fade in :)
-            color = color.gamma_multiply(p * p); // TODO play with this. Maybe just p * p or just p or p.powf(1.5)?
+            color = color.gamma_multiply(phase * phase); // TODO play with this. Maybe just p * p or just p or p.powf(1.5)?
         }
-        let mut paint_line = paint_line_generator(&mut shapes, rect, fractal, color, d, max_depth);
+        let mut paint_line = paint_line_generator(&mut shapes, rect, fractal, d, max_depth);
 
         if d < max_depth {
             new_branches.clear();
@@ -199,10 +211,10 @@ pub fn paint_fractal_lines(
         //   It is (just) noticibly faster with a 1 branch depth 17 MIRRORED tree.
         // Benching: at least over 5% slower.
         //   Feel free to read it the other way around, which I think is more intuitive.
-        for &transformation in transformations {
-            for parent_branch in &branches {
+        for parent_branch in &branches {
+            for &transformation in transformations {
                 let current_branch = parent_branch.transform(transformation);
-                paint_line(&current_branch);
+                paint_line(&current_branch, accent_color);
                 // Criterion bench (2 ^ 19 test): wrapping in `if` gives a 8 - 12% improvement.
                 if d < max_depth {
                     new_branches.push(current_branch);
