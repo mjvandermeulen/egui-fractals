@@ -71,7 +71,6 @@ pub fn adjust_step(
         return segments;
     };
     let step = progress.step_adjustment;
-    log::info!("{step:3}");
     if step != 0
         && let Some(target) = target_segment_from_path(&segments, transformations, path, step)
     {

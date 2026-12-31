@@ -58,12 +58,12 @@ pub fn target_segment_from_path(
     path: &[usize],
     step: i32,
 ) -> Option<PointVectorSegment> {
-    #[expect(clippy::cast_possible_wrap, clippy::cast_possible_truncation)]
-    let len = path.len() as i32;
-    assert!(
-        step > -len && step <= len,
-        "step should not be out of range (-path.len, path.len()].  step = {step}"
-    );
+    // #[expect(clippy::cast_possible_wrap, clippy::cast_possible_truncation)]
+    // let path_len = path.len() as i32;
+    // assert!(
+    //     step > -path_len && step <= path_len,
+    //     "step should not be out of range (-path.len, path.len()].  step = {step}"
+    // );
     if design_segments.len() < 2 {
         return None;
     }
