@@ -71,11 +71,8 @@ impl Animation {
         }
     }
 
-    // TODO: small BUG:
-    // It is "possible" to pause at `ln_scale` of 0.0 in ReverseMode::ReverseInfinite mode...
     pub fn reversing_mode(&self) -> ReverseMode {
         match self.player_state {
-            PlayerState::Paused(_) if self.ln_scale == 0.0 => ReverseMode::Reverse,
             PlayerState::Paused(reversing_mode) | PlayerState::PlayingForward(reversing_mode) => {
                 reversing_mode
             }
@@ -94,10 +91,10 @@ impl Animation {
     }
     #[expect(unused)] // maybe needed later, to highlight button
     pub fn is_paused(&self) -> bool {
-        matches!(self.player_state, PlayerState::Paused(_) if self.ln_scale != 0.0)
+        matches!(self.player_state, PlayerState::Paused(_)) && !self.is_stopped()
     }
     pub fn is_stopped(&self) -> bool {
-        matches!(self.player_state, PlayerState::Paused(_) if self.ln_scale == 0.0)
+        matches!(self.player_state, PlayerState::Paused(ReverseMode::Reverse) if self.ln_scale == 0.0)
     }
 
     // --- handle button input ---
