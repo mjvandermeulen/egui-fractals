@@ -160,8 +160,17 @@ pub fn paint_fractal_lines(
     animation_progress: &Option<AnimationProgress>,
 ) -> Vec<Shape> {
     let mut shapes = Vec::new();
+
+    let path = &fractal.animation.path;
     let color_offset = match animation_progress {
-        Some(progress) => progress.loop_repetitions,
+        Some(progress) => {
+            progress.loop_repetitions * path.len() as i128
+                + if fractal.animation.stepping_needed() {
+                    progress.step_adjustment as i128
+                } else {
+                    0
+                }
+        }
         None => 0,
     };
     let (_color, accent_color) = line_color(0, color_offset, fractal);
@@ -171,9 +180,10 @@ pub fn paint_fractal_lines(
     let mut new_branches: Vec<PointVectorSegment> = Vec::new();
 
     #[expect(clippy::cast_possible_wrap)]
-    let offset: usize = if let Some(p) = animation_progress {
-        p.step_adjustment
-            .rem_euclid(fractal.animation.path.len() as isize) as usize
+    let offset: usize = if fractal.animation.stepping_needed()
+        && let Some(p) = animation_progress
+    {
+        p.step_adjustment.rem_euclid(path.len() as isize) as usize
     } else {
         0
     };
@@ -181,14 +191,13 @@ pub fn paint_fractal_lines(
     let mut next_path_branch: usize = 0;
     let t_count = transformations.len();
     // ti: transformations index
-    for (d, &ti) in (1..=max_depth).zip(fractal.animation.path.iter().cycle().skip(offset)) {
-        // OLD: for d in 1..=max_depth {
-        log::info!("{d:3} -> {ti:3} d -> ti");
+    for (d, &ti) in (1..=max_depth).zip(path.iter().cycle().skip(offset)) {
         let (mut color, accent_color) = line_color(d, color_offset, fractal);
         if d == max_depth
             && !fractal.replace_line
             && let Some(animation_progress) = animation_progress
-            && animation_progress.looping_started()
+            // NOTE: not tested. stepping needed is replacing the old retired anim started
+            && fractal.animation.stepping_needed()
         {
             let phase = animation_progress.phase();
             // TODO: make the line grow in length, instead of fade in :)
@@ -221,7 +230,6 @@ pub fn paint_fractal_lines(
 
         std::mem::swap(&mut branches, &mut new_branches);
         path_branch = next_path_branch;
-        log::info!("{path_branch:5} (next) path_branch");
     }
     shapes
 }

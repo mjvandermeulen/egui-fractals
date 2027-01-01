@@ -37,7 +37,6 @@ use crate::fractal_app::{
         adjust_step,
         animation_helpers::custom_center_translation,
         animation_structs_and_enums::{AnimationZoomStyle, Triangle},
-        player_state::ReverseMode,
     },
     paint_fractal_helpers::{
         paint_spiral_identity_triangle_under_the_hood, target_segment_from_path,
@@ -372,11 +371,8 @@ impl FractalApp {
             scale,
             custom_translation,
         );
-        // LEFT OFF HERE:
-        // not needed when ::ReverseMode & < scale stuff. Think about this. It's new and different
-        if matches!(animation.reversing_mode(), ReverseMode::Reverse)
-            && animation.ln_scale > animation.ln_loop_scale
-        {
+
+        if animation.stepping_needed() {
             adjust_step(
                 segments,
                 transformations,

@@ -43,11 +43,16 @@ pub struct Animation {
 }
 
 impl Animation {
+    // TODO: weird usage of AnimationProgress in Animation
     fn loop_scale_reached(&self, animation_progress: Option<AnimationProgress>) -> bool {
         let Some(p) = animation_progress else {
             return false;
         };
         p.elapsed_cycles >= self.ln_loop_scale
+    }
+
+    pub fn stepping_needed(&self) -> bool {
+        self.ln_scale > self.ln_loop_scale || self.reversing_mode() == ReverseMode::ReverseInfinite
     }
 
     /// Call once per frame with `ctx.input(|i| i.stable_dt)` (in seconds)
@@ -94,7 +99,7 @@ impl Animation {
         matches!(self.player_state, PlayerState::Paused(_)) && !self.is_stopped()
     }
     pub fn is_stopped(&self) -> bool {
-        matches!(self.player_state, PlayerState::Paused(ReverseMode::Reverse) if self.ln_scale == 0.0)
+        self.player_state == PlayerState::Paused(ReverseMode::Reverse) && self.ln_scale == 0.0
     }
 
     // --- handle button input ---
@@ -199,12 +204,6 @@ impl AnimationProgress {
 
     pub fn phase(&self) -> f32 {
         self.elapsed_cycles.rem_euclid(1.0)
-    }
-
-    /// the loop cycle has been reached, animated and has at least been restarted once.
-    /// don't confuse with `loop_cycle_reached`
-    pub fn looping_started(&self) -> bool {
-        self.elapsed_cycles > self.elapsed_wrapped
     }
 }
 #[derive(PartialEq, Eq)]
