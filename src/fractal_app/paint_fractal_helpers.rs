@@ -1,13 +1,8 @@
 use std::vec;
 
-use eframe::wgpu::Color;
 use egui::{Color32, Painter, Rect, Shape, Stroke};
-use log::info;
 
-use crate::fractal_app::animation::{
-    self,
-    animation_structs_and_enums::{AnimationProgress, Triangle},
-};
+use crate::fractal_app::animation::animation_structs_and_enums::{AnimationProgress, Triangle};
 
 use super::structs_and_enums::{Fractal, PointVectorSegment, SegmentTransformation};
 
@@ -61,7 +56,7 @@ pub fn target_segment_from_path(
     design_segments: &[PointVectorSegment],
     transformations: &[SegmentTransformation],
     path: &[usize],
-    step: i32,
+    step: isize,
 ) -> Option<PointVectorSegment> {
     // #[expect(clippy::cast_possible_wrap, clippy::cast_possible_truncation)]
     // let path_len = path.len() as i32;
@@ -169,15 +164,16 @@ pub fn paint_fractal_lines(
         Some(progress) => progress.loop_repetitions,
         None => 0,
     };
-    let (color, accent_color) = line_color(0, color_offset, fractal);
+    let (_color, accent_color) = line_color(0, color_offset, fractal);
 
     paint_line_generator(&mut shapes, rect, fractal, 0, max_depth)(&trunk, accent_color); // generate closure and call immediately LEARN
     let mut branches: Vec<PointVectorSegment> = vec![trunk];
     let mut new_branches: Vec<PointVectorSegment> = Vec::new();
 
+    #[expect(clippy::cast_possible_wrap)]
     let offset: usize = if let Some(p) = animation_progress {
         p.step_adjustment
-            .rem_euclid(fractal.animation.path.len() as i32) as usize // change to isize
+            .rem_euclid(fractal.animation.path.len() as isize) as usize
     } else {
         0
     };

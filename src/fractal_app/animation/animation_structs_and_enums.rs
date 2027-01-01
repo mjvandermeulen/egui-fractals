@@ -152,7 +152,7 @@ pub struct AnimationProgress {
     pub elapsed_cycles: f32, // elapsed cycles, including the fractional part of the current cycle. TODO: check with Claude. Claude recommends f64 for this, because it can be large and we want to avoid rounding errors. The fractional part is the phase of the current cycle.
     pub loop_repetitions: i128, // how many times the loop_cycle has been completed. // could be negative, scaling down.
     pub elapsed_wrapped: f32, // If loop_cycle reached, this is loop_cycle plus phase. Otherwise it's elapsed_cycles.
-    pub step_adjustment: i32, // change to isize TODO!!!!!
+    pub step_adjustment: isize,
 }
 
 impl AnimationProgress {
@@ -177,7 +177,7 @@ impl AnimationProgress {
         let current_scale_step = ((phase * path_len as f32) as i32).at_most(path_len as i32 - 1);
 
         // if scale_step is bigger than cycle_scale_step: good, positive
-        let step_adjustment: i32 = current_scale_step - loop_scale_step - 1;
+        let step_adjustment: isize = (current_scale_step - loop_scale_step - 1) as isize;
         // TODO! BUGGY if the generator is larger than the initiator.
         let loop_scale_reached = elapsed_cycles >= loop_cycle;
         if !loop_scale_reached && animation.reversing_mode() == ReverseMode::Reverse {

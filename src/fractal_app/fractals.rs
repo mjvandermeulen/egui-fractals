@@ -41,7 +41,7 @@ pub fn fractals() -> Vec<Fractal> {
                 ln_scale: 0.0,
                 ln_scale_per_second: LN_2 / 2.0,
                 ln_loop_scale: 3.0_f32.ln(),
-                path: vec![0, 1, 0, 0, 1, 1],
+                path: vec![1, 1, 1, 1, 1, 1, 1, 0],
                 player_state: PlayerState::Paused(ReverseMode::Reverse),
                 animation_zoom_style: AnimationZoomStyle::Zoom,
             },

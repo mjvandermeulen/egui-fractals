@@ -336,7 +336,7 @@ impl FractalApp {
             &segments,
             transformations,
             &animation.path,
-            animation.path.len() as i32,
+            animation.path.len() as isize,
         ) {
             (target, segments[0])
         } else {
